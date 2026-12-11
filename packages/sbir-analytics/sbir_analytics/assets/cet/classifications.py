@@ -21,6 +21,7 @@ from sbir_ml.ml.config.taxonomy_loader import TaxonomyLoader
 from .utils import (
     AssetCheckResult,
     AssetCheckSeverity,
+    AssetKey,
     Output,
     asset,
     asset_check,
@@ -31,14 +32,14 @@ from .utils import (
 # Statistical reporting imports
 try:  # pragma: no cover - defensive import
     from sbir_etl.models.quality import ModuleReport
-    from sbir_etl.utils.reporting.analyzers.cet_analyzer import CetClassificationAnalyzer
+    from sbir_etl.analyzers.cet_analyzer import CetClassificationAnalyzer
 except Exception:
     ModuleReport = None  # type: ignore[assignment, misc, no-redef]
     CetClassificationAnalyzer = None  # type: ignore[assignment, misc, no-redef]
 
 
 @asset_check(
-    asset="enriched_cet_award_classifications",
+    asset=AssetKey(["ml", "enriched_cet_award_classifications"]),
     description="Award classification quality thresholds (high confidence, evidence coverage) from checks JSON",
 )
 def cet_award_classifications_quality_check(context) -> AssetCheckResult:

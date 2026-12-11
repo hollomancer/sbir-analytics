@@ -22,9 +22,40 @@ from loguru import logger
 
 from ..config.loader import get_config
 from ..config.yaml_io import read_yaml_mapping
+from ..exceptions import ConfigurationError
+from ..utils.identifiers import normalize_naics
 
 
 EPISTEMIC_TIER = "exploratory"
+
+
+def _normalize_naics_keys(mapping: Any, where: str) -> dict[str, Any]:
+    """Return ``mapping`` with each key turned into a canonical NAICS string.
+
+    YAML reads an unquoted key such as ``541712`` as an integer, while lookups
+    use strings. Each key goes through ``normalize_naics``.
+
+    Raises:
+        ConfigurationError: ``mapping`` is not a mapping, a key is not a valid
+            NAICS code, or two keys give the same canonical code.
+    """
+    if mapping is None:
+        return {}
+    if not isinstance(mapping, dict):
+        raise ConfigurationError(f"{where} must be a mapping, got {type(mapping).__name__}")
+    normalized: dict[str, Any] = {}
+    original: dict[str, Any] = {}
+    for key, value in mapping.items():
+        code = normalize_naics(key)
+        if code is None:
+            raise ConfigurationError(f"{where} has a key that is not a NAICS code: {key!r}")
+        if code in normalized:
+            raise ConfigurationError(
+                f"{where} has keys {original[code]!r} and {key!r} that both normalize to {code!r}"
+            )
+        normalized[code] = value
+        original[code] = key
+    return normalized
 
 
 @dataclass
@@ -142,9 +173,9 @@ class NAICSToBEAMapper:
         if self.crosswalk_path.exists():
             try:
                 self.crosswalk_df = pd.read_csv(self.crosswalk_path)
-                # Normalize NAICS codes (remove leading zeros, ensure string)
-                self.crosswalk_df["naics_code"] = (
-                    self.crosswalk_df["naics_code"].astype(str).str.zfill(6)
+                # Normalize NAICS codes with the shared rules (no padding)
+                self.crosswalk_df["naics_code"] = self.crosswalk_df["naics_code"].map(
+                    normalize_naics
                 )
                 # Ensure BEA sector codes are strings (pandas may parse short numeric
                 # values such as "54" as int64 without an explicit dtype override)
@@ -178,6 +209,22 @@ class NAICSToBEAMapper:
                     f"Failed to load fallback config from {self.fallback_config_path}: {e}"
                 )
                 self.fallback_config = {}
+            # Outside the try block: a bad or duplicate key is a config error, not a
+            # reason to fall back silently to the default sector.
+            self._normalize_fallback_keys()
+
+    def _normalize_fallback_keys(self) -> None:
+        """Turn every NAICS-keyed map in the fallback config into string keys."""
+        path = self.fallback_config_path
+        if "mappings" in self.fallback_config:
+            self.fallback_config["mappings"] = _normalize_naics_keys(
+                self.fallback_config["mappings"], f"{path}: mappings"
+            )
+        rules = self.fallback_config.get("fallback_rules")
+        if isinstance(rules, dict) and "category_defaults" in rules:
+            rules["category_defaults"] = _normalize_naics_keys(
+                rules["category_defaults"], f"{path}: fallback_rules.category_defaults"
+            )
 
     def _load_configuration(self) -> None:
         """Load mapper configuration from config."""
@@ -185,20 +232,6 @@ class NAICSToBEAMapper:
         self.hierarchical_fallback = naics_config.get("hierarchical_fallback", True)
         self.min_confidence_threshold = naics_config.get("min_confidence_threshold", 0.50)
         self.crosswalk_version = naics_config.get("crosswalk_version", "2017")
-
-    def _normalize_naics(self, naics_code: str) -> str:
-        """Normalize NAICS code to 6-digit string with leading zeros.
-
-        Args:
-            naics_code: NAICS code of any length
-
-        Returns:
-            Normalized 6-digit NAICS code string
-        """
-        # Remove non-digit characters
-        digits_only = "".join(c for c in str(naics_code) if c.isdigit())
-        # Pad to 6 digits with leading zeros
-        return digits_only.zfill(6)
 
     def _map_direct(self, naics_code: str) -> list[NAICSToBEAResult] | None:
         """Map NAICS code directly from crosswalk.
@@ -235,10 +268,14 @@ class NAICSToBEAMapper:
         return None
 
     def _map_hierarchical(self, naics_code: str) -> list[NAICSToBEAResult] | None:
-        """Map NAICS code using hierarchical fallback (6→4→3→2 digit).
+        """Map NAICS code using hierarchical fallback (6→5→4→3→2 digit).
+
+        ``_map_direct`` already tried the exact code. Each shorter prefix is
+        tried as written ("5417") and then right-padded to 6 digits ("541700"),
+        so the crosswalk may store either form. Codes are never left-padded.
 
         Args:
-            naics_code: Normalized 6-digit NAICS code
+            naics_code: Normalized 2- to 6-digit NAICS code (not padded)
 
         Returns:
             List of mapping results or None if not found
@@ -246,12 +283,17 @@ class NAICSToBEAMapper:
         if not self.hierarchical_fallback or self.crosswalk_df is None or self.crosswalk_df.empty:
             return None
 
-        # Try progressively shorter codes: 4-digit, 3-digit, 2-digit
-        for level in [4, 3, 2]:
+        for level in [5, 4, 3, 2]:
+            if level > len(naics_code):
+                continue
             prefix = naics_code[:level]
-            prefix = prefix.ljust(6, "0")  # Pad to 6 digits on the right
-
-            matches = self.crosswalk_df[self.crosswalk_df["naics_code"] == prefix]
+            matches = self.crosswalk_df.iloc[0:0]
+            for candidate in dict.fromkeys([prefix, prefix.ljust(6, "0")]):
+                if candidate == naics_code:
+                    continue
+                matches = self.crosswalk_df[self.crosswalk_df["naics_code"] == candidate]
+                if not matches.empty:
+                    break
             if not matches.empty:
                 results = []
                 confidence_discount = 0.10 * (6 - level)  # Reduce confidence for shorter matches
@@ -278,6 +320,11 @@ class NAICSToBEAMapper:
     def _map_fallback_config(self, naics_code: str) -> list[NAICSToBEAResult] | None:
         """Map NAICS code using fallback configuration.
 
+        Tries the exact code first. When hierarchical fallback is on, it then
+        tries each shorter prefix (5, 4, 3, 2 digits), so a 6-digit code can
+        reach a 4-digit entry such as "5415". The entry's own confidence is
+        used; shorter entries in the config already carry lower confidence.
+
         Args:
             naics_code: Normalized NAICS code
 
@@ -288,9 +335,12 @@ class NAICSToBEAMapper:
         if not mappings:
             return None
 
-        # Try exact match
-        mapping = mappings.get(naics_code) or mappings.get(naics_code.lstrip("0"))
-        if mapping:
+        candidates = [naics_code]
+        if self.hierarchical_fallback:
+            candidates += [naics_code[:level] for level in (5, 4, 3, 2) if level < len(naics_code)]
+        matched_key = next((key for key in candidates if mappings.get(key)), None)
+        if matched_key is not None:
+            mapping = mappings[matched_key]
             results = []
             primary_sector = mapping.get("primary_sector", "")
             allocation_weight = float(mapping.get("allocation_weight", 1.0))
@@ -300,36 +350,56 @@ class NAICSToBEAMapper:
                 NAICSToBEAResult(
                     naics_code=naics_code,
                     bea_sector_code=primary_sector,
-                    bea_sector_name="",
+                    bea_sector_name=self._summary_sector_name(primary_sector),
                     allocation_weight=allocation_weight,
                     confidence=confidence,
                     source="fallback_config",
                     crosswalk_version=self.crosswalk_version,
                     mapped_at=datetime.now(),
-                    metadata={},
+                    metadata={"fallback_config_key": matched_key},
                 )
             )
 
             # Check for secondary sectors (weighted allocations)
             secondary = mapping.get("secondary_sectors", [])
             for sec in secondary:
+                sector = sec.get("sector", "")
                 results.append(
                     NAICSToBEAResult(
                         naics_code=naics_code,
-                        bea_sector_code=sec.get("sector", ""),
-                        bea_sector_name="",
+                        bea_sector_code=sector,
+                        bea_sector_name=self._summary_sector_name(sector),
                         allocation_weight=float(sec.get("weight", 0.0)),
                         confidence=confidence,
                         source="fallback_config_weighted",
                         crosswalk_version=self.crosswalk_version,
                         mapped_at=datetime.now(),
-                        metadata={"weighted_allocation": True},
+                        metadata={
+                            "weighted_allocation": True,
+                            "fallback_config_key": matched_key,
+                        },
                     )
                 )
 
             return results if results else None
 
         return None
+
+    def _summary_sector_name(self, bea_sector_code: str) -> str:
+        """Name a fallback-config sector by its BEA Summary sector.
+
+        The fallback config holds codes such as "336411/US" but no names. This
+        uses the same summary lookup as ``sbir_fiscal_pipeline``:
+        ``map_naics_to_bea_summary`` then ``get_bea_code_description``. The name
+        is the Summary sector (for example "Manufacturing"), not the detail sector.
+        Returns "" when the code has no known Summary sector.
+        """
+        try:
+            summary = self.map_naics_to_bea_summary(bea_sector_code)
+        except ValueError:
+            return ""
+        description = self.get_bea_code_description(summary)
+        return "" if description.startswith("Unknown sector:") else description
 
     def _map_default(self, naics_code: str) -> list[NAICSToBEAResult]:
         """Map NAICS code using default sector.
@@ -371,8 +441,10 @@ class NAICSToBEAMapper:
         if not naics_code:
             return self._map_default("UNKNOWN")
 
-        # Normalize NAICS code
-        normalized = self._normalize_naics(naics_code)
+        # Normalize NAICS code (2-6 digits, never padded)
+        normalized = normalize_naics(naics_code)
+        if normalized is None:
+            return self._map_default("UNKNOWN")
 
         # Check cache first
         if normalized in self._mapping_cache:

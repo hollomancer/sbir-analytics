@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
+from sbir_etl.exceptions import ConfigurationError
 from sbir_etl.enrichers.fiscal_bea_mapper import (
     BEAMappingStatistics,
     NAICSToBEAMapper,
@@ -158,30 +159,6 @@ class TestNAICSToBEAMapper:
         assert mapper.crosswalk_df is not None
         assert mapper.crosswalk_df.empty
         assert mapper.fallback_config == {}
-
-    def test_normalize_naics_6_digit(self, temp_crosswalk_csv, temp_fallback_yaml):
-        """Test normalizing 6-digit NAICS code."""
-        mapper = NAICSToBEAMapper(temp_crosswalk_csv, temp_fallback_yaml)
-
-        normalized = mapper._normalize_naics("541715")
-
-        assert normalized == "541715"
-
-    def test_normalize_naics_short_code(self, temp_crosswalk_csv, temp_fallback_yaml):
-        """Test normalizing short NAICS code with padding."""
-        mapper = NAICSToBEAMapper(temp_crosswalk_csv, temp_fallback_yaml)
-
-        normalized = mapper._normalize_naics("5417")
-
-        assert normalized == "005417"  # Padded to 6 digits
-
-    def test_normalize_naics_with_non_digits(self, temp_crosswalk_csv, temp_fallback_yaml):
-        """Test normalizing NAICS code with non-digit characters."""
-        mapper = NAICSToBEAMapper(temp_crosswalk_csv, temp_fallback_yaml)
-
-        normalized = mapper._normalize_naics("54-17-15")
-
-        assert normalized == "541715"
 
     def test_map_direct_exact_match(self, temp_crosswalk_csv, temp_fallback_yaml):
         """Test direct mapping with exact match."""
@@ -338,6 +315,240 @@ class TestNAICSToBEAMapper:
             "direct" in stats.source_distribution
             or "hierarchical_4digit" in stats.source_distribution
         )
+
+
+# =============================================================================
+# Prefix fallback on unpadded codes (issue #867)
+# =============================================================================
+
+
+@pytest.fixture
+def prefix_mapper(tmp_path: Path, temp_fallback_yaml: Path) -> NAICSToBEAMapper:
+    """Mapper whose crosswalk holds one entry per NAICS level.
+
+    Padded entries (541710, 541700, 334000, 540000) and one short entry (5413)
+    check that the crosswalk may store either form.
+    """
+    crosswalk = pd.DataFrame(
+        {
+            "naics_code": ["511210", "541710", "541700", "334000", "540000", "5413"],
+            "bea_sector_code": [
+                "5112A0/US",
+                "54171X/US",
+                "5417B0/US",
+                "334000/US",
+                "540000/US",
+                "541300/US",
+            ],
+            "confidence": [0.90] * 6,
+        }
+    )
+    csv_path = tmp_path / "prefix_crosswalk.csv"
+    crosswalk.to_csv(csv_path, index=False)
+    return NAICSToBEAMapper(csv_path, temp_fallback_yaml)
+
+
+class TestUnpaddedPrefixFallback:
+    """Short codes reach their prefix entry instead of the default sector."""
+
+    def test_4_digit_code_uses_prefix_fallback_not_default(self, prefix_mapper):
+        results = prefix_mapper.map_naics_to_bea("5417")
+
+        assert len(results) == 1
+        assert results[0].source == "hierarchical_4digit"
+        assert results[0].bea_sector_code == "5417B0/US"
+        assert results[0].naics_code == "5417"
+        assert results[0].confidence == pytest.approx(0.70)
+
+    @pytest.mark.parametrize(
+        ("code", "sector", "source"),
+        [
+            ("511210", "5112A0/US", "direct"),
+            ("541712", "54171X/US", "hierarchical_5digit"),
+            ("541799", "5417B0/US", "hierarchical_4digit"),
+            ("54171", "54171X/US", "hierarchical_5digit"),
+            ("5417", "5417B0/US", "hierarchical_4digit"),
+            ("334", "334000/US", "hierarchical_3digit"),
+            ("54", "540000/US", "hierarchical_2digit"),
+            ("5413", "541300/US", "direct"),
+            ("541330", "541300/US", "hierarchical_4digit"),
+            ("541712.0", "54171X/US", "hierarchical_5digit"),
+        ],
+    )
+    def test_codes_of_each_length_map_to_their_sector(self, prefix_mapper, code, sector, source):
+        results = prefix_mapper.map_naics_to_bea(code)
+
+        assert [(r.bea_sector_code, r.source) for r in results] == [(sector, source)]
+
+    @pytest.mark.parametrize("code", ["54-17", "abc", "", "1234567", "0", "005417"])
+    def test_malformed_codes_get_the_default_sector(self, prefix_mapper, code):
+        results = prefix_mapper.map_naics_to_bea(code)
+
+        assert len(results) == 1
+        assert results[0].source == "default_fallback"
+        assert results[0].naics_code == "UNKNOWN"
+
+    def test_short_code_does_not_match_a_longer_sibling(self, prefix_mapper):
+        """A 3-digit code must not borrow a deeper entry that shares its prefix."""
+        results = prefix_mapper.map_naics_to_bea("541")
+
+        assert [(r.bea_sector_code, r.source) for r in results] == [
+            ("540000/US", "hierarchical_2digit")
+        ]
+
+
+# =============================================================================
+# Fallback config keys load as integers (issue #886)
+# =============================================================================
+
+REAL_FALLBACK_YAML = Path(__file__).resolve().parents[3] / "config/fiscal/naics_bea_mappings.yaml"
+
+
+@pytest.fixture
+def real_yaml_mapper(temp_crosswalk_csv: Path) -> NAICSToBEAMapper:
+    """Mapper with the small test crosswalk and the real fallback YAML."""
+    return NAICSToBEAMapper(temp_crosswalk_csv, REAL_FALLBACK_YAML)
+
+
+class TestRealFallbackConfig:
+    """Codes in config/fiscal/naics_bea_mappings.yaml reach the fallback-config step."""
+
+    def test_real_yaml_keys_are_canonical_strings(self, real_yaml_mapper):
+        mappings = real_yaml_mapper.fallback_config["mappings"]
+        assert "541712" in mappings
+        assert "5415" in mappings
+        assert all(isinstance(key, str) for key in mappings)
+        category_defaults = real_yaml_mapper.fallback_config["fallback_rules"]["category_defaults"]
+        assert all(isinstance(key, str) for key in category_defaults)
+
+    def test_code_only_in_fallback_config_maps_through_it(self, real_yaml_mapper):
+        crosswalk_codes = set(real_yaml_mapper.crosswalk_df["naics_code"])
+        assert "336411" not in crosswalk_codes
+
+        results = real_yaml_mapper.map_naics_to_bea("336411")
+
+        assert [(r.bea_sector_code, r.source) for r in results] == [
+            ("336411/US", "fallback_config")
+        ]
+        assert results[0].confidence == pytest.approx(0.95)
+
+    def test_without_crosswalk_yaml_code_maps_through_fallback_config(self, tmp_path):
+        mapper = NAICSToBEAMapper(tmp_path / "missing.csv", REAL_FALLBACK_YAML)
+
+        results = mapper.map_naics_to_bea("541712")
+
+        assert [(r.bea_sector_code, r.source) for r in results] == [
+            ("540000/US", "fallback_config")
+        ]
+        assert results[0].confidence == pytest.approx(0.90)
+
+    def test_6_digit_code_reaches_4_digit_fallback_entry(self, real_yaml_mapper):
+        """336419 is not listed, so it uses the weighted 3364 entry."""
+        results = real_yaml_mapper.map_naics_to_bea("336419")
+
+        assert [(r.bea_sector_code, r.allocation_weight, r.source) for r in results] == [
+            ("336411/US", 0.40, "fallback_config"),
+            ("336412/US", 0.30, "fallback_config_weighted"),
+            ("336413/US", 0.20, "fallback_config_weighted"),
+            ("336414/US", 0.10, "fallback_config_weighted"),
+        ]
+        assert all(r.confidence == pytest.approx(0.80) for r in results)
+        assert results[0].metadata["fallback_config_key"] == "3364"
+
+    def test_code_absent_from_both_falls_to_default(self, real_yaml_mapper):
+        """611310 is in neither the crosswalk nor the fallback config."""
+        results = real_yaml_mapper.map_naics_to_bea("611310")
+
+        assert [(r.bea_sector_code, r.source) for r in results] == [
+            ("540000/US", "default_fallback")
+        ]
+        assert results[0].confidence == pytest.approx(0.30)
+
+    def test_sibling_code_without_prefix_entry_falls_to_default(self, real_yaml_mapper):
+        """336999 shares only the 336/33 prefixes with listed codes; neither is an entry."""
+        results = real_yaml_mapper.map_naics_to_bea("336999")
+
+        assert [(r.bea_sector_code, r.source) for r in results] == [
+            ("540000/US", "default_fallback")
+        ]
+        assert results[0].bea_sector_name == "R&D and related services"
+
+    @pytest.mark.parametrize(
+        ("code", "expected_names"),
+        [
+            ("336411", ["Manufacturing"]),
+            ("541712", ["Professional, scientific, and technical services"]),
+            ("541519", ["Professional, scientific, and technical services"]),
+            ("336419", ["Manufacturing"] * 4),
+        ],
+    )
+    def test_fallback_config_rows_carry_summary_sector_name(self, tmp_path, code, expected_names):
+        """Primary and secondary rows are named by their BEA Summary sector."""
+        mapper = NAICSToBEAMapper(tmp_path / "missing.csv", REAL_FALLBACK_YAML)
+
+        results = mapper.map_naics_to_bea(code)
+
+        assert {r.source for r in results} <= {"fallback_config", "fallback_config_weighted"}
+        assert [r.bea_sector_name for r in results] == expected_names
+
+    def test_fallback_config_sector_with_unknown_summary_has_empty_name(self, tmp_path):
+        """A sector code with no Summary entry gets no invented name."""
+        path = tmp_path / "fallback.yaml"
+        path.write_text("mappings:\n  541712:\n    primary_sector: 990000/US\n")
+        mapper = NAICSToBEAMapper(tmp_path / "missing.csv", path)
+
+        results = mapper.map_naics_to_bea("541712")
+
+        assert [(r.source, r.bea_sector_name) for r in results] == [("fallback_config", "")]
+
+    def test_short_code_does_not_borrow_longer_fallback_entry(self, tmp_path):
+        """336 must not match 3364; only shorter prefixes are tried."""
+        mapper = NAICSToBEAMapper(tmp_path / "missing.csv", REAL_FALLBACK_YAML)
+
+        results = mapper.map_naics_to_bea("336")
+
+        assert [r.source for r in results] == ["default_fallback"]
+
+    def test_prefix_lookup_off_when_hierarchical_disabled(self, tmp_path):
+        mapper = NAICSToBEAMapper(tmp_path / "missing.csv", REAL_FALLBACK_YAML)
+        mapper.hierarchical_fallback = False
+
+        assert mapper._map_fallback_config("336419") is None
+        assert mapper._map_fallback_config("3364") is not None
+
+
+class TestFallbackConfigKeyValidation:
+    """Bad keys in the fallback YAML fail loudly instead of falling back."""
+
+    @staticmethod
+    def _write(tmp_path: Path, text: str) -> Path:
+        path = tmp_path / "fallback.yaml"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_keys_that_collapse_to_one_code_raise(self, tmp_path):
+        path = self._write(
+            tmp_path,
+            "mappings:\n"
+            "  541712:\n    primary_sector: A/US\n"
+            '  "541712":\n    primary_sector: B/US\n',
+        )
+        with pytest.raises(ConfigurationError, match="both normalize to '541712'"):
+            NAICSToBEAMapper(tmp_path / "missing.csv", path)
+
+    @pytest.mark.parametrize("key", ['"54-17"', "abc", '"005417"', "1234567"])
+    def test_key_that_is_not_a_naics_code_raises(self, tmp_path, key):
+        path = self._write(tmp_path, f"mappings:\n  {key}:\n    primary_sector: A/US\n")
+        with pytest.raises(ConfigurationError, match="not a NAICS code"):
+            NAICSToBEAMapper(tmp_path / "missing.csv", path)
+
+    def test_bad_category_defaults_key_raises(self, tmp_path):
+        path = self._write(
+            tmp_path,
+            "mappings: {}\nfallback_rules:\n  category_defaults:\n    51: A/US\n    '51': B/US\n",
+        )
+        with pytest.raises(ConfigurationError, match="category_defaults"):
+            NAICSToBEAMapper(tmp_path / "missing.csv", path)
 
 
 # =============================================================================
