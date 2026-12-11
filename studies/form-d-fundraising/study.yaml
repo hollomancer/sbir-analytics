@@ -13,7 +13,7 @@ frozen_artifacts:
   - path: studies/form-d-fundraising/design.md
     sha256: fd15408ec51295b28ea314020ffeaccaa7c900e2e290bd874c8dbffe60079440
   - path: studies/form-d-fundraising/amendments.md
-    sha256: f7dc45aba466fd2753ab682158e882b90fccf67dd9a40a7129671df32c589286
+    sha256: bb1ffd99ae820366ecbebca230c413ddf9da5c6729255c8736afaadcbf04c216
 implementation:
   - path: scripts/archive/data/fetch_form_d_details.py
     symbol: main

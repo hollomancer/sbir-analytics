@@ -81,7 +81,8 @@ original bytes and the manifest preserves its former digest.
   - Gate 5: "Run a realistic person-collision review and a `name-gated-v3` PIF/CIK cross-link
     audit. These are identity diagnostics, not validation by themselves."
   - Gate 6: "Recompute every ratio, interval, agency decomposition, pathway cohort, and dependent
-    report from the same pinned `name-gated-v3` materialization."
+    report from the same pinned `name-gated-v3` materialization. Record output hashes and refreeze
+    this contract before restoring any number."
   - Filing and issuer boundary section: its warnings about pooled signals apply to the
     `name-gated-v3` Boolean rule in the same way. A high tier that satisfies the record-level
     rule is not trustworthy for that reason alone.
