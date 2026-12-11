@@ -52,6 +52,14 @@ volume. If someone started one of the removed schedules or sensors from the
 UI, its state remains there and the UI may list it as missing. Check the
 Automation page after deploying, and reset any stale entry.
 
+### Fixed
+
+- The M&A discovery collision join (`collision.parse_event_date`) now reads an
+  ISO date with a time part, such as `2024-03-20T00:00:00`, as that date instead
+  of as missing. It no longer accepts the basic form `20240105` or ISO week
+  dates. Adds `parse_iso_date_lenient` to
+  `sbir_etl/utils/date_utils.py` (#879).
+
 ## [0.22.0] — 2026-11-21
 
 ### Breaking

@@ -18,7 +18,7 @@ frozen_artifacts:
   - path: studies/ma-discovery-recall/design.md
     sha256: 94207d66540b9a20466252051253ec84e9d78e3aea43d80b1297e3e4566ca182
   - path: studies/ma-discovery-recall/amendments.md
-    sha256: c2748aeaefb40d9bc195eb59a9c5386e1a8a6c030632043250095c53ad1595f9
+    sha256: 84d938595508d6554e2fd80738182f507632f94728938428f73d73180ce0e14d
   - path: studies/ma-discovery-recall/pilot.md
     sha256: 9863569996295a3d2a0e33c1fa42ba36ec1482d8f8d6880fb77ede101a8936cd
   - path: studies/ma-discovery-recall/confirmatory-design.md
@@ -37,17 +37,6 @@ frozen_artifacts:
     sha256: 5c18a5fcc8c2eb0497f0ebab8546d9fc1de7684d1b99230454643dd688125eea
   - path: studies/ma-discovery-recall/held-out-run-manifest.json
     sha256: f23abb9b54b65965548e16471ace83635d80359ceeb4117b1c1ccc5eb5eef81f
-implementation:
-  - path: sbir_etl/enrichers/ma_discovery/collision.py
-    symbol: apply_c3
-  - path: sbir_etl/enrichers/ma_discovery/confidence.py
-    symbol: assign_confidence
-  - path: sbir_etl/enrichers/ma_discovery/orchestrator.py
-    symbol: process_batch
-  - path: sbir_etl/enrichers/ma_discovery/extractor.py
-    symbol: verdict_from_payload
-  - path: scripts/data/run_ma_discovery_sample.py
-    symbol: main
 identity_policy:
   strategy: >-
     Query generation, pair matching, and C3 company keys all use

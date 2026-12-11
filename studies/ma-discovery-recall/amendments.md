@@ -181,3 +181,24 @@ ordering reads from `main` alone.
 4. The evaluated design hash unchanged between freeze and replay.
 
 None of the four hold for held-out 1501-2500.
+
+## 2026-12-11 — Implementation pins released
+
+The `implementation` list is removed from `study.yaml`. This study is
+`exploratory`, and since PR #901 an exploratory study does not need code pins.
+The frozen design, label and run-manifest files stay pinned in
+`frozen_artifacts`. They are the record of what was frozen before each run.
+
+The pins did not freeze the code. Each entry held a path and a symbol name,
+with no hash, so it checked only that the symbol still existed. The run
+manifests do not record the commit that produced the run either. The code that produced each
+recorded run is therefore known only by date, from `as_of_utc` and the git
+history. That gap is condition 3 in the list above, and it existed before this
+change.
+
+The first change after the release is issue #879.
+`collision.parse_event_date` now reads a date with a time part, such as
+`2024-03-20T00:00:00`, as that calendar date instead of as missing. It no
+longer accepts the basic form `20240105` or ISO week dates. A rerun of C3 at a
+later commit can therefore join a different set of rows than the recorded runs.
+No recorded number is restated here.
