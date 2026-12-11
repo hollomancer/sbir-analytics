@@ -46,8 +46,7 @@ non-public access. This rule also covers data that is derived from such access.
 A study may use output from a paid API whose terms do not allow
 redistribution. Examples are web search results and language model replies.
 This exception applies to every path in the repository. Each such input must
-meet these
-conditions:
+meet these conditions:
 
 1. The requests that the study sends use public information only.
 2. The output stays out of the repository. Nobody commits or publishes it.
@@ -65,16 +64,16 @@ neither supports a citable number.
   privately. The repository does not hold its bytes. The paid API exception
   does not cover it.
 - `ma-discovery-recall` uses paid search and language model output. Its
-  manifests do not yet record the time of each pull, so it does not meet
-  condition 3.
+  manifests name the model but not the API provider, and do not yet record the
+  time of each pull. So it does not meet condition 3.
 
 ## Outputs that name firms
 
 Some outputs name firms. These outputs come from public records and from the
 declared rules of one analysis. Some analyses score or order records for
 review. For example, transition scoring orders award and contract pairs by how
-likely the contract is follow-on work. These scores do not rate or rank firms on
-merit. They are not an endorsement, or a finding about eligibility or
+plausibly the contract is follow-on work. The score is not a probability. These
+scores do not rate or rank firms on merit. They are not an endorsement, or a finding about eligibility or
 compliance.
 
 These outputs are not made to select firms for awards, visits, meetings, or
