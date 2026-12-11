@@ -363,8 +363,8 @@ class StudyManifest(BaseModel):
     evidence_status: EvidenceStatus
     research_questions: list[str] = Field(min_length=1)
     estimand: str = Field(min_length=1)
-    frozen_artifacts: list[FrozenArtifact] = Field(min_length=1)
-    implementation: list[ImplementationReference] = Field(min_length=1)
+    frozen_artifacts: list[FrozenArtifact] = Field(default_factory=list)
+    implementation: list[ImplementationReference] = Field(default_factory=list)
     identity_policy: IdentityPolicy
     materialization: MaterializationGate
     permitted_claims: list[str] = Field(min_length=1)
@@ -373,6 +373,25 @@ class StudyManifest(BaseModel):
     validation_result: ValidationResult | None = None
     reproduction: ReproductionContract | None = None
     claim_approval: ClaimApproval | None = None
+
+    @model_validator(mode="after")
+    def promoted_study_pins_design_and_implementation(self) -> "StudyManifest":
+        """Pins are required from ``reproducible`` up, and optional below it.
+
+        An exploratory study is still changing, so it carries no pins. A retired
+        study may drop pins that no longer serve it. The design is frozen before
+        the run whose result will be reported, which is the run that promotes.
+        """
+        if self.evidence_status in {EvidenceStatus.EXPLORATORY, EvidenceStatus.RETIRED}:
+            return self
+        status = self.evidence_status.value
+        if not self.frozen_artifacts:
+            raise ValueError(f"evidence_status '{status}' requires at least one frozen_artifact")
+        if not self.implementation:
+            raise ValueError(
+                f"evidence_status '{status}' requires at least one implementation reference"
+            )
+        return self
 
     @model_validator(mode="after")
     def require_validation_design_after_reproducible(self) -> "StudyManifest":

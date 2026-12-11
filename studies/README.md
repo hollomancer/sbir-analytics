@@ -14,8 +14,11 @@ Checksum errata must name one exact path and both expected hashes. Unused or cha
 
 The status vocabulary is intentionally small:
 
-- `exploratory`: useful working analysis, not a stable result;
-- `reproducible`: specified inputs and implementation can be rerun;
+- `exploratory`: useful working analysis, not a stable result. `frozen_artifacts` and
+  `implementation` are optional, because the design is still changing;
+- `reproducible`: specified inputs and implementation can be rerun. The manifest must
+  pin at least one frozen artifact and one implementation entry point. Freeze the design
+  before the run whose result will be reported. A held-out run is not required;
 - `validated`: the study's preregistered validation design was run as written
   and its result, with uncertainty, is on the record. `validated` does **not**
   mean the threshold was met; it means the test was fair and its outcome is
