@@ -138,8 +138,9 @@ An exploratory study in `studies/` does not need `frozen_artifacts` or
 design and amendment notes, with dates, as the record of what changed.
 
 Freeze the design before the run whose result will be reported. That run is
-the run that supports promotion to `reproducible`. A held-out run is not
-required. From `reproducible` up, the manifest must pin at least one frozen
+the run that supports promotion to `reproducible`. Promotion to
+`reproducible` does not require a held-out run. `validated` and `approved`
+still require a confirmatory design in git before the evaluated run. From `reproducible` up, the manifest must pin at least one frozen
 artifact and one implementation entry point. A `retired` study may keep or drop
 its pins.
 
