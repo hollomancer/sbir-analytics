@@ -45,5 +45,5 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md#capacity-and-data-provenance).
 
 - [ ] I contribute in my personal capacity, or my employer permits this contribution
 - [ ] This is not work from official government duties, and I used no government time, equipment, or accounts
-- [ ] This change uses public information only
+- [ ] This change uses public information only, or paid API output that follows the paid API output rule
 - [ ] I have disclosed any SBIR/STTR awardee, applicant, or agency-vendor affiliation above, or I have none

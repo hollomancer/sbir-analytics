@@ -80,7 +80,10 @@ When you contribute, you confirm these points:
    contribution. You have the right to release it under the MIT license.
 2. The contribution is not work that you did as part of official government
    duties. You did not use government time, equipment, or accounts to make it.
-3. The contribution uses public information only. It does not contain or rely
+3. The contribution uses public information only. The one exception is paid API
+   output that follows the
+   [paid API output rule](docs/public/capacity-and-provenance.md#exception-paid-api-output).
+   It does not contain or rely
    on data from employment, credentials, agreements, or other non-public access.
 4. If you work for a firm that holds or seeks SBIR/STTR awards, or for a firm
    that does business with an SBIR/STTR agency, you say so in the pull request.

@@ -27,9 +27,23 @@ that an agency approved, adopted, or endorsed a result.
 
 ## Inputs
 
-The repository accepts public sources only. Each study input must have a public
-download location and a hash in its source manifest. Any member of the public
-must be able to retrieve the same bytes.
+The repository accepts public sources, with one exception for paid API output.
+Each public input must have a public download location and a hash in its source
+manifest. Any member of the public must be able to retrieve the same bytes.
+
+### Exception: paid API output
+
+A study may use output from a paid API whose terms do not let us redistribute
+it. Examples are web search results and language model replies. This exception
+applies to every path in the repository. Each such input must meet these
+conditions:
+
+1. The requests that the study sends use public information only.
+2. The output stays out of the repository. Nobody commits or publishes it.
+3. The study's tracked manifest records the provider and the date and time
+   (UTC) of each pull.
+4. The study states that a reader without the stored output cannot rerun that
+   step.
 
 Do not add data that comes from employment, credentials, agreements, or other
 non-public access. This rule also covers data that is derived from such access.
