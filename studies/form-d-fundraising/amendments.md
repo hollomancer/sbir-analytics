@@ -39,3 +39,33 @@ original bytes and the manifest preserves its former digest.
   `fd15408ec51295b28ea314020ffeaccaa7c900e2e290bd874c8dbffe60079440`.
 - **Freeze status:** Revision 1 is frozen as a no-result rebuild protocol. A future result requires
   every gate in `design.md`, a new amendment, and new artifact hashes.
+
+## Revision 2 — Name-gated successor rule
+
+- **Authority and date:** 2026-11-21. The repository owner adopted `name-gated-v3` as the successor
+  rule, replacing `corroborated-person-v2`.
+- **Reason:** The Form D matcher audit recorded in `docs/data/form-d-name-gated-v3.md` found these
+  defects in the name match and tier rule:
+  - The index matcher used `token_set_ratio`, which scores 100 when one name's tokens are a subset
+    of the other's.
+  - The index matcher kept the first candidate at or above 85, not the best candidate.
+  - The detail fetch set every name score below 0.85 to 0.85.
+  - A missing filing state counted as neutral, so a name-only record could reach medium.
+  - An exact ZIP alone gave high, also for a fuzzy company name.
+- **Rule impact:** `name-gated-v3` treats a missing signal as no evidence. An exact company name
+  reaches high with exact ZIP, or with an agreeing person and state. A fuzzy company name reaches
+  high only with exact ZIP and an agreeing person. The person signal is a 0/1 agreement on family
+  and given names. The scorer keeps `person-or-zip-v1` and `corroborated-person-v2` as named
+  historical rules.
+- **Known limits:** The 0.85 `token_sort_ratio` threshold is carried over and not calibrated. The
+  audit's blind review was done by the analysis agent and was not adjudicated. v3 accepts some
+  false negatives: nicknames do not agree, and a name that still holds a non-ASCII letter after
+  folding is not read.
+- **Evidence impact:** The study stays `retired`. No estimate is authorized or promoted. The
+  materialization gate stays closed until a complete `name-gated-v3` rebuild is pinned by hash,
+  size, and row count and every other gate in `design.md` is closed.
+- **Supersession:** This entry supersedes the rule line in `design.md` that names
+  `corroborated-person-v2` as the current rule. `design.md` is left unchanged at its Revision 1
+  hash as the record of the earlier design.
+- **Design SHA-256 (unchanged from Revision 1):**
+  `fd15408ec51295b28ea314020ffeaccaa7c900e2e290bd874c8dbffe60079440`.

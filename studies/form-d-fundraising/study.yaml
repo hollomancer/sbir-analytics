@@ -13,7 +13,7 @@ frozen_artifacts:
   - path: studies/form-d-fundraising/design.md
     sha256: fd15408ec51295b28ea314020ffeaccaa7c900e2e290bd874c8dbffe60079440
   - path: studies/form-d-fundraising/amendments.md
-    sha256: efa0a440911eb5754c9e607f282f1468787090a0c645c37698cce7d5d9d53ddc
+    sha256: c22745d063ce10c3289e7ceb6ccfaaf9600639e68fc79cdc5e9b7b43c3cba449
 implementation:
   - path: scripts/data/rescore_form_d_details.py
     symbol: rescore_jsonl
