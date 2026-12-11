@@ -13,8 +13,10 @@ frozen_artifacts:
   - path: studies/form-d-fundraising/design.md
     sha256: fd15408ec51295b28ea314020ffeaccaa7c900e2e290bd874c8dbffe60079440
   - path: studies/form-d-fundraising/amendments.md
-    sha256: c22745d063ce10c3289e7ceb6ccfaaf9600639e68fc79cdc5e9b7b43c3cba449
+    sha256: f7dc45aba466fd2753ab682158e882b90fccf67dd9a40a7129671df32c589286
 implementation:
+  - path: scripts/archive/data/fetch_form_d_details.py
+    symbol: main
   - path: scripts/data/rescore_form_d_details.py
     symbol: rescore_jsonl
   - path: scripts/data/bootstrap_form_d_leverage_ci.py
@@ -52,7 +54,7 @@ materialization:
       Offering/amendment chains and accessions need a declared aggregation and
       conflict policy before capital totals can be restored.
     - >-
-      Realistic person-collision review and the version-2 PIF/CIK cross-link review
+      Realistic person-collision review and the name-gated-v3 PIF/CIK cross-link review
       queue have not been completed on a pinned successor materialization.
 permitted_claims:
   - >-

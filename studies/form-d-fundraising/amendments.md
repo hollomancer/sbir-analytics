@@ -64,8 +64,28 @@ original bytes and the manifest preserves its former digest.
 - **Evidence impact:** The study stays `retired`. No estimate is authorized or promoted. The
   materialization gate stays closed until a complete `name-gated-v3` rebuild is pinned by hash,
   size, and row count and every other gate in `design.md` is closed.
-- **Supersession:** This entry supersedes the rule line in `design.md` that names
-  `corroborated-person-v2` as the current rule. `design.md` is left unchanged at its Revision 1
-  hash as the record of the earlier design.
+- **Supersession:** `design.md` is left unchanged at its Revision 1 hash as the record of the
+  earlier design. This entry supersedes each `design.md` statement below. Read the replacement
+  wording in its place:
+  - Lifecycle status line: "retired pending a complete v2 rebuild" reads "retired pending a
+    complete `name-gated-v3` rebuild".
+  - Tier rule line, and the bullet that names `corroborated-person-v2` as the current rule: the
+    current rule is `name-gated-v3`, as stated under **Rule impact** above.
+  - Rescorer paragraph: `scripts/data/rescore_form_d_details.py` reproduces only the named
+    historical rules. It cannot reach `name-gated-v3`, because stored records lack the name match
+    type and the raw person names. The `name-gated-v3` producer is
+    `scripts/archive/data/fetch_form_d_index.py`, then
+    `scripts/archive/data/fetch_form_d_details.py --rule-version name-gated-v3`.
+  - Gate 2: "Rebuild the complete Form D corpus under `name-gated-v3` with the producer above.
+    Prove exact input/output row coverage and one rule version across every output record."
+  - Gate 5: "Run a realistic person-collision review and a `name-gated-v3` PIF/CIK cross-link
+    audit. These are identity diagnostics, not validation by themselves."
+  - Gate 6: "Recompute every ratio, interval, agency decomposition, pathway cohort, and dependent
+    report from the same pinned `name-gated-v3` materialization."
+  - Filing and issuer boundary section: its warnings about pooled signals apply to the
+    `name-gated-v3` Boolean rule in the same way. A high tier that satisfies the record-level
+    rule is not trustworthy for that reason alone.
+
+  Gates 1, 3 and 4 stay as written.
 - **Design SHA-256 (unchanged from Revision 1):**
   `fd15408ec51295b28ea314020ffeaccaa7c900e2e290bd874c8dbffe60079440`.
