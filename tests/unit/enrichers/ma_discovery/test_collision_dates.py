@@ -95,3 +95,12 @@ def test_dates_outside_window_stay_apart(existing: str, hit: str) -> None:
 @pytest.mark.parametrize("value", ["", "   ", None, "2024-01-05abc", "20240105", "2024-W01-5"])
 def test_unparseable_dates_read_as_missing(value: object) -> None:
     assert collision.parse_event_date(value) is None
+
+
+@pytest.mark.parametrize("existing", ["20240105", "2024-W01-5"])
+def test_rejected_date_shapes_read_as_dateless_rows(existing: str) -> None:
+    # Known risk, recorded on purpose. These shapes now read as missing, and
+    # C3's dateless rule joins any same-company hit onto a dateless row, so a
+    # hit from a distant date merges here. No current producer writes these
+    # shapes: extractor._parse_iso_date emits only YYYY-MM-DD.
+    _assert_joins(apply_c3(_existing(existing), _hit("2030-12-31")))

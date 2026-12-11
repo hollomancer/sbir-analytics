@@ -18,7 +18,7 @@ frozen_artifacts:
   - path: studies/ma-discovery-recall/design.md
     sha256: 94207d66540b9a20466252051253ec84e9d78e3aea43d80b1297e3e4566ca182
   - path: studies/ma-discovery-recall/amendments.md
-    sha256: 4e4fa84f02977abc2a77a9e20852429cf6b2391da99d46e3d99ab753c27229ca
+    sha256: 84d938595508d6554e2fd80738182f507632f94728938428f73d73180ce0e14d
   - path: studies/ma-discovery-recall/pilot.md
     sha256: 9863569996295a3d2a0e33c1fa42ba36ec1482d8f8d6880fb77ede101a8936cd
   - path: studies/ma-discovery-recall/confirmatory-design.md

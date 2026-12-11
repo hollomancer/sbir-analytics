@@ -15,7 +15,6 @@ from sbir_etl.utils.date_utils import (
     format_date_iso,
     parse_date,
     parse_iso_date_lenient,
-    parse_iso_date_strict,
 )
 
 
@@ -137,35 +136,6 @@ MALFORMED_ISO = [
 ]
 
 
-class TestParseIsoDateStrict:
-    """parse_iso_date_strict accepts YYYY-MM-DD and nothing else."""
-
-    def test_date_only(self):
-        assert parse_iso_date_strict("2024-01-05") == date(2024, 1, 5)
-        assert parse_iso_date_strict(" 2024-01-05 ") == date(2024, 1, 5)
-
-    def test_date_object(self):
-        assert parse_iso_date_strict(date(2024, 1, 5)) == date(2024, 1, 5)
-
-    @pytest.mark.parametrize(
-        "value",
-        [
-            "2024-01-05T00:00:00",
-            "2024-01-05 00:00:00",
-            "2024-01-05T10:30Z",
-            "2024-01-05T10:30+05:00",
-            datetime(2024, 1, 5, 10, 30),
-            pd.Timestamp("2024-01-05"),
-        ],
-    )
-    def test_rejects_time_part(self, value):
-        assert parse_iso_date_strict(value) is None
-
-    @pytest.mark.parametrize("value", [*MALFORMED_ISO, None, 20240105, 1.5, True])
-    def test_rejects_malformed(self, value):
-        assert parse_iso_date_strict(value) is None
-
-
 class TestParseIsoDateLenient:
     """parse_iso_date_lenient also accepts a time part and an offset."""
 
@@ -239,9 +209,16 @@ class TestParseIsoDateLenient:
     def test_rejects_malformed(self, value):
         assert parse_iso_date_lenient(value) is None
 
-    @pytest.mark.parametrize("value", ["2024-01-05", "2024-02-29", "1999-12-31"])
-    def test_agrees_with_strict_on_date_only(self, value):
-        assert parse_iso_date_lenient(value) == parse_iso_date_strict(value)
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            ("2024-01-05", date(2024, 1, 5)),
+            ("2024-02-29", date(2024, 2, 29)),
+            ("1999-12-31", date(1999, 12, 31)),
+        ],
+    )
+    def test_date_only(self, value, expected):
+        assert parse_iso_date_lenient(value) == expected
 
 
 class TestFormatDateIso:

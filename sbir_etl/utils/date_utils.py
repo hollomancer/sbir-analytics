@@ -236,35 +236,6 @@ def format_date_iso(value: date | datetime | None) -> str | None:
     return parsed.isoformat()
 
 
-def parse_iso_date_strict(value: Any) -> date | None:
-    """Parse an extended ISO 8601 calendar date, ``YYYY-MM-DD``, and nothing else.
-
-    Accepts a ``str`` (surrounding whitespace is ignored) or a ``date`` that is
-    not a ``datetime``. Returns ``None`` for every other input, including a time
-    part, the basic form ``20240105``, ISO week dates, impossible dates such as
-    ``2024-02-30``, and trailing text. Never raises and never guesses.
-
-    Examples:
-        >>> parse_iso_date_strict("2024-01-05")
-        datetime.date(2024, 1, 5)
-        >>> parse_iso_date_strict("2024-01-05T00:00:00") is None
-        True
-    """
-    if isinstance(value, datetime):
-        return None
-    if isinstance(value, date):
-        return value
-    if not isinstance(value, str):
-        return None
-    text = value.strip()
-    if not ISO_DATE_RE.fullmatch(text):
-        return None
-    try:
-        return date.fromisoformat(text)
-    except ValueError:
-        return None
-
-
 def parse_iso_date_lenient(value: Any) -> date | None:
     """Parse an ISO 8601 date that may carry a time part, and return its calendar date.
 

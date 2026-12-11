@@ -191,7 +191,7 @@ The frozen design, label and run-manifest files stay pinned in
 
 The pins did not freeze the code. Each entry held a path and a symbol name,
 with no hash, so it checked only that the symbol still existed. The run
-manifests do not record a commit SHA either. The code that produced each
+manifests do not record the commit that produced the run either. The code that produced each
 recorded run is therefore known only by date, from `as_of_utc` and the git
 history. That gap is condition 3 in the list above, and it existed before this
 change.
