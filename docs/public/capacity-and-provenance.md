@@ -64,8 +64,9 @@ neither supports a citable number.
   privately. The repository does not hold its bytes. The paid API exception
   does not cover it.
 - `ma-discovery-recall` uses paid search and language model output. Its
-  manifests name the model but not the API provider, and do not yet record the
-  time of each pull. So it does not meet condition 3.
+  manifests name the search provider and the model, but not the language model's
+  API provider. They do not yet record the time of each pull. So it does not
+  meet condition 3.
 
 ## Outputs that name firms
 
