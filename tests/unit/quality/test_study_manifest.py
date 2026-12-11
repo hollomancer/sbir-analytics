@@ -71,6 +71,43 @@ def test_load_study_manifest_parses_versioned_contract(tmp_path: Path) -> None:
     assert manifest.frozen_artifacts[0].sha256 == artifact_sha256
 
 
+@pytest.mark.parametrize("status", [EvidenceStatus.EXPLORATORY, EvidenceStatus.RETIRED])
+def test_unpromoted_manifest_may_omit_pins(tmp_path: Path, status: EvidenceStatus) -> None:
+    raw = _manifest("a" * 64)
+    raw["evidence_status"] = status.value
+    del raw["frozen_artifacts"]
+    raw["implementation"] = []
+    path = _write(tmp_path, "example-study/study.yaml", yaml.safe_dump(raw))
+
+    manifest = load_study_manifest(path)
+
+    assert manifest.frozen_artifacts == []
+    assert manifest.implementation == []
+    assert validate_manifest_file(path, repository_root=tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [
+        ("frozen_artifacts", "requires at least one frozen_artifact"),
+        ("implementation", "requires at least one implementation reference"),
+    ],
+)
+@pytest.mark.parametrize(
+    "status",
+    [EvidenceStatus.REPRODUCIBLE, EvidenceStatus.VALIDATED, EvidenceStatus.APPROVED],
+)
+def test_promoted_manifest_requires_pins(
+    tmp_path: Path, status: EvidenceStatus, field: str, message: str
+) -> None:
+    raw = _manifest("a" * 64)
+    raw["evidence_status"] = status.value
+    raw[field] = []
+
+    with pytest.raises(ValidationError, match=message):
+        StudyManifest.model_validate(raw)
+
+
 def test_closed_materialization_gate_requires_a_blocker(tmp_path: Path) -> None:
     raw = _manifest("a" * 64)
     raw["materialization"] = {"allowed": False, "blockers": []}

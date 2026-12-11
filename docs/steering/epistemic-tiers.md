@@ -131,6 +131,19 @@ answering a question once is the normal mode of research. The failure is not
 writing it — it is leaving it indistinguishable from work that earned a stronger
 claim.
 
+#### Exploratory studies are not frozen
+
+An exploratory study in `studies/` does not need `frozen_artifacts` or
+`implementation` pins. Do not pin a design that is still changing. Keep the
+design and amendment notes, with dates, as the record of what changed.
+
+Freeze the design before the run whose result will be reported. That run is
+the run that supports promotion to `reproducible`. Promotion to
+`reproducible` does not require a held-out run. `validated` and `approved`
+still require a confirmatory design in git before the evaluated run. From `reproducible` up, the manifest must pin at least one frozen
+artifact and one implementation entry point. A `retired` study may keep or drop
+its pins.
+
 #### Temporary migration bridges
 
 An approved dependency from a package into `scripts/` is a migration bridge,
