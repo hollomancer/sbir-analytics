@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from sbir_etl.identity import CompanyNameProfile, normalize_company_name
+from sbir_etl.utils.date_utils import parse_iso_date_lenient
 
 
 EPISTEMIC_TIER = "pipelines"
@@ -35,13 +36,12 @@ def name_key(value: str | None) -> str:
 
 
 def parse_event_date(value: object) -> date | None:
-    """Parse ISO ``YYYY-MM-DD``; anything else is missing."""
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        return date.fromisoformat(value.strip())
-    except ValueError:
-        return None
+    """Return the calendar date of an ISO date, with or without a time part.
+
+    Delegates to :func:`parse_iso_date_lenient`. ``2024-03-20T00:00:00`` is
+    March 20, not missing. Anything that parser rejects is missing.
+    """
+    return parse_iso_date_lenient(value)
 
 
 def dates_collide(existing: object, discovered: object) -> bool:
