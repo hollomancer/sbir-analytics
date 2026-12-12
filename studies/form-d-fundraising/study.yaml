@@ -7,14 +7,16 @@ research_questions:
 estimand: >-
   No current estimate is authorized. A future successor would estimate program-level
   and per-matched-firm ratios of disclosed Form D totalAmountSold to SBIR.gov award
-  dollars for 2009–2024 under a pinned, issuer-scoped corroborated-person-v2
+  dollars for 2009–2024 under a pinned, issuer-scoped name-gated-v3
   materialization. The historical person-or-zip-v1 estimates are withdrawn.
 frozen_artifacts:
   - path: studies/form-d-fundraising/design.md
     sha256: fd15408ec51295b28ea314020ffeaccaa7c900e2e290bd874c8dbffe60079440
   - path: studies/form-d-fundraising/amendments.md
-    sha256: efa0a440911eb5754c9e607f282f1468787090a0c645c37698cce7d5d9d53ddc
+    sha256: bb1ffd99ae820366ecbebca230c413ddf9da5c6729255c8736afaadcbf04c216
 implementation:
+  - path: scripts/archive/data/fetch_form_d_details.py
+    symbol: main
   - path: scripts/data/rescore_form_d_details.py
     symbol: rescore_jsonl
   - path: scripts/data/bootstrap_form_d_leverage_ci.py
@@ -25,11 +27,15 @@ implementation:
     symbol: assign_form_d_tier
 identity_policy:
   strategy: >-
-    Current target behavior is corroborated-person-v2. Exact ZIP reaches high;
-    fuzzy person similarity reaches high only with ZIP or state overlap. Stored
-    scores remain company-aggregate and may span filings or CIKs, so satisfying
-    the Boolean rule is not identity validation.
-  version: corroborated-person-v2; historical person-or-zip-v1 retired
+    Successor target behavior is name-gated-v3, adopted by the owner on
+    2026-11-21 (docs/data/form-d-name-gated-v3.md). A missing signal is no
+    evidence. An exact company name reaches high with exact ZIP, or with an
+    agreeing person and state; a fuzzy company name needs exact ZIP and an
+    agreeing person. Stored scores remain company-aggregate and may span filings
+    or CIKs, so satisfying the Boolean rule is not identity validation.
+  version: >-
+    name-gated-v3 successor target; historical corroborated-person-v2 and
+    person-or-zip-v1 retired
   negative_evidence_allowed: false
 materialization:
   allowed: false
@@ -38,8 +44,8 @@ materialization:
       The complete historical Form D and SBIR input bytes are local, gitignored,
       absent from this checkout, and not pinned by SHA-256, size, and row count.
     - >-
-      No complete corroborated-person-v2 rescore and dependent-output rebuild has
-      been recorded; unversioned or mixed-version inputs must fail closed.
+      No complete name-gated-v3 rebuild and dependent-output rebuild has been
+      recorded; unversioned, older-rule, or mixed-version inputs must fail closed.
     - >-
       Legacy company-level confidence can pool signals across filings and CIKs.
       Same-filing or issuer-scoped scoring, or an explicit quarantine with counts,
@@ -48,12 +54,13 @@ materialization:
       Offering/amendment chains and accessions need a declared aggregation and
       conflict policy before capital totals can be restored.
     - >-
-      Realistic person-collision review and the version-2 PIF/CIK cross-link review
+      Realistic person-collision review and the name-gated-v3 PIF/CIK cross-link review
       queue have not been completed on a pinned successor materialization.
 permitted_claims:
   - >-
     The historical person-or-zip-v1 study is retired, its numerical results are
-    suppressed, and no corroborated-person-v2 fundraising estimate exists.
+    suppressed, and no corroborated-person-v2 or name-gated-v3 fundraising
+    estimate exists.
   - >-
     The offline rescorer deterministically applies a named tier rule to stored
     signal values; it does not validate identity or same-filing corroboration.
