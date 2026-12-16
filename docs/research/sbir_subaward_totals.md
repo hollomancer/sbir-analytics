@@ -17,7 +17,7 @@ subcontract work.
 | Bucket | Firms | Subaward facts | Net reported dollars |
 |---|---:|---:|---:|
 | Headline: identifier match, names agree | 1,905 | 11,753 | $7.91B |
-| Identifier match, names disagree (not in headline) | 108 | 1,331 | $2.37B |
+| Identifier match, names disagree or name missing (not in headline) | 108 | 1,331 | $2.37B |
 | Exact-name match only, no identifier (not in headline) | 136 | 1,160 | $0.68B |
 
 Headline concentration: the top 10 firms hold 18.4% of the dollars. The top 1%
@@ -28,7 +28,7 @@ firms).
 
 Headline by awarding agency of the prime award: DoD $5.81B (1,342 firms), GSA
 $1.05B (243), NASA $0.33B (184), HHS $0.28B (187), DOE $0.22B (167). All other
-agencies together: about $0.22B.
+agencies together: about $0.23B.
 
 FY2021–FY2024 are not in this note yet. USAspending did not finish those bulk
 files on the first request. The script takes several files at once and removes
@@ -70,6 +70,14 @@ download link, so a fresh pull can differ.
   name check, Smiths Detection matched to Cyrano Sciences ($862M) and Raytheon
   to Photon Research Associates ($558M). The name check moves these out of the
   headline.
+- **The name check misses buyers that keep the old name.** Token-set scoring
+  gives full agreement when every word of one name is inside the other. A
+  subsidiary named for its buyer plus the original firm passes. Examples now in
+  the headline: CACI Mastodon Design ($78.6M), CACI Azure Summit Technology
+  ($12.7M), CPI Radant Technologies ($12.7M), Raytheon Applied Signal
+  Technology ($2.5M), L3Harris Kigre ($1.6M). In FY2025, 56 headline name pairs
+  are not exact after normalization ($455.6M); most are spelling variants. For
+  these cases the headline is too high.
 - **The name check also drops renamed firms.** The disagree bucket mixes
   acquirers with firms that changed their name. Examples: Globe Rubber Works
   to Globe Composite Solutions ($87M), Alpha Beta Technologies to ABT ($19M).
