@@ -24,8 +24,8 @@ subcontract work.
 The headline gives two figures because primes report the amount two ways (see
 "Running totals" below). $35.72B adds every row. $29.79B adds only the largest
 row of each subaward. **This is not a guaranteed range.** Both figures still
-include a −$2.05B row that is likely an entry error (see "Entry errors"), and the true total can fall
-outside them. Tables below use the sum of all rows.
+include a −$2.05B row that is likely an entry error (see "Entry errors"),
+and the true total can fall outside them. Tables below use the sum of all rows.
 
 By fiscal year: FY2021 $8.71B (1,870 firms), FY2022 $6.03B (1,864), FY2023
 $7.34B (1,995), FY2024 $5.71B (2,050), FY2025 $7.92B (1,905). FY2024 includes
@@ -106,7 +106,8 @@ download link, so a fresh pull can differ.
   its number (`5300033936` and `5300033936 CO8`; zero padding). Each spelling
   keeps its own largest row, so the $29.79B figure is too high for those
   subawards. Two ways to normalize the number lower it. Using the first run of
-  digits, without leading zeros, gives $28.50B. Using that run only when it
+  digits, without leading zeros, gives $28.50B (numbers with no such run share
+  one group per firm and prime award). Using that run only when it
   has six or more digits gives $29.33B. Both also merge some different
   subawards (`10P0090591` and `10P0091409`), so
   the script keeps the raw number.
@@ -116,9 +117,9 @@ download link, so a fresh pull can differ.
   The script holds out rows whose amount equals the digits of the subaward
   number: 11 rows, $6.32B. For a held-out row, the mistake can also go the
   other way: the amount was typed into the number field, and the amount is
-  right. Apart from the two Northrop rows, the held-out rows total $5.06M, of
-  which $0.76M would be in the headline. Numbers with a decimal point are not caught
-  (4 headline rows, $1.95M).
+  right. Apart from the two Northrop rows, the held-out rows total
+  $5.06M, of which $0.76M would be in the headline. Numbers with a decimal point are not caught
+  (5 headline rows, $2.03M).
   Other likely entry errors stay in. The largest is −$2,048,119,487 from
   Northrop Grumman to Control Vision (2024-04-10, prime award HQ014716C0035);
   that firm's other positive rows are $0.4M–$3.9M, and it has one other
