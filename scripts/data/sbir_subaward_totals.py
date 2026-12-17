@@ -255,6 +255,11 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
                 ["subawardee_name", "prime_name", "prime_award_piid", "subaward_amount"]
             ].to_json(orient="records")
         ),
+        "smallest_verified_facts_for_review": json.loads(
+            verified.nsmallest(15, "subaward_amount")[
+                ["subawardee_name", "prime_name", "prime_award_piid", "subaward_amount"]
+            ].to_json(orient="records")
+        ),
         "by_fiscal_year": table(["fiscal_year"]),
         "by_instrument": table(["instrument"]),
         "by_awarding_agency": table(["awarding_agency"]),

@@ -21,13 +21,16 @@ subcontract work.
 | Exact-name match only, no identifier (not in headline) | 246 | 5,206 | $4.66B |
 | Amount equals the subaward number (not in any bucket) | — | 11 | $6.32B |
 
-The headline is a range because primes report the amount two ways (see
+The headline gives two figures because primes report the amount two ways (see
 "Running totals" below). $35.72B adds every row. $29.79B adds only the largest
-row of each subaward. Tables below use the sum of all rows, so they are the
-high side.
+row of each subaward. **This is not a guaranteed range.** Both figures still
+include a −$2.05B entry error (see "Entry errors"), and the true total can fall
+outside them. Tables below use the sum of all rows.
 
 By fiscal year: FY2021 $8.71B (1,870 firms), FY2022 $6.03B (1,864), FY2023
-$7.34B (1,995), FY2024 $5.71B (2,050), FY2025 $7.92B (1,905).
+$7.34B (1,995), FY2024 $5.71B (2,050), FY2025 $7.92B (1,905). FY2024 includes
+the −$2.05B Control Vision row; without it, FY2024 is about $7.76B. The FY2024
+dip is not a real change.
 
 Concentration: the top 10 firms hold 15.6% of the dollars. The top 1% of firms
 hold 34.2%. The median firm received $886K over five years.
@@ -80,14 +83,16 @@ download link, so a fresh pull can differ.
 - **The name check misses buyers that keep the old name.** Token-set scoring
   gives full agreement when every word of one name is inside the other. A
   subsidiary named for its buyer plus the original firm passes. Examples now in
-  the headline: CACI Mastodon Design ($78.6M), CACI Azure Summit Technology
-  ($12.7M), CPI Radant Technologies ($12.7M), Raytheon Applied Signal
-  Technology ($2.5M), L3Harris Kigre ($1.6M). In FY2025 alone, 56 headline name
-  pairs are not exact after normalization ($455.6M); most are spelling
-  variants. For these cases the headline is too high.
+  the headline (FY2021–FY2025): CACI Mastodon Design ($118.6M), CACI Azure
+  Summit Technology ($57.4M), CPI Radant Technologies ($34.7M), Raytheon
+  Applied Signal Technology ($8.9M), L3Harris Kigre ($1.6M). Over five years,
+  129 headline name pairs are not exact after normalization ($2.64B, 7.4% of
+  the headline). Most are spelling variants, but this is the size of the
+  known risk. For the acquired firms the headline is too high.
 - **The name check also drops renamed firms.** The disagree bucket mixes
-  acquirers with firms that changed their name. Examples: Globe Rubber Works
-  to Globe Composite Solutions ($87M), Alpha Beta Technologies to ABT ($19M).
+  acquirers with firms that changed their name. Examples (FY2021–FY2025):
+  Globe Rubber Works to Globe Composite Solutions ($179.2M), Alpha Beta
+  Technologies to ABT ($26.9M).
   For these firms the headline is too low. The disagree bucket needs a manual
   review before any part of it moves into the headline.
 - **Firm size today is unknown.** A firm that won an SBIR award decades ago may
@@ -96,19 +101,30 @@ download link, so a fresh pull can differ.
   others as an increment, and no field says which. One SEAKR Engineering
   subaward from Lockheed Martin has rows of $59M, $74M, $74M, $82M, $85M, $85M,
   $86M and $86M, then later rows of $0.1M to $4M. Adding all rows counts the
-  running total many times. Of 41,317 headline subawards, 5,239 have more than
-  one row. The true total is likely between the two bounds, but neither bound
-  is guaranteed.
+  running total many times. Of 41,317 headline subaward numbers, 5,239 have
+  more than one row. One subaward can also appear under several spellings of
+  its number (`5300033936` and `5300033936 CO8`; zero padding). Each spelling
+  keeps its own largest row, so the $29.79B figure is too high for those
+  subawards. Two ways to normalize the number lower it to $29.33B or $28.50B.
+  Both also merge some different subawards (`10P0090591` and `10P0091409`), so
+  the script keeps the raw number.
 - **Entry errors.** Some primes typed the subaward number into the amount
   field. Northrop Grumman reported $5,300,094,091 to OPTX Imaging Systems
   (subaward number 5300094091) and $1,012,289,627 to Quallion (1012289627).
   The script holds out rows whose amount equals the digits of the subaward
-  number: 11 rows, $6.32B. Small matches (under $60K) can be chance. Other
-  entry errors that do not follow this pattern stay in. `summary.json` lists
-  the 15 largest headline rows for review. The largest is $927M from Northrop
-  Grumman to Technovare Systems; it was not checked.
+  number: 11 rows, $6.32B. For a held-out row, the mistake can also go the
+  other way: the amount was typed into the number field, and the amount is
+  right. That changes about $7M. Numbers with a decimal point are not caught
+  (3 rows, about $1.9M).
+  Other entry errors stay in. The largest known one is −$2,048,119,487 from
+  Northrop Grumman to Control Vision (2024-04-10, prime award HQ014716C0035);
+  that firm's other rows are $0.4M–$3.9M. The same prime award also reports
+  −$300M to Watring Technologies (2023-04-17). `summary.json` lists the 15
+  largest and 15 smallest headline rows for review. The largest is $927M from
+  Northrop Grumman to Technovare Systems. None of these rows was checked.
 - **Net dollars.** Report amendments can be negative. Identifier matches had
-  2,372 negative rows (−$3.25B) before the name check. Totals are net.
+  2,372 negative rows (−$3.25B) before the name check. The headline has 1,814
+  negative rows (−$2.68B), of which −$2.12B is in FY2024. Totals are net.
 - **GSA.** GSA's $3.21B likely reflects assisted acquisitions that GSA awards
   for other agencies. This was not checked.
 
