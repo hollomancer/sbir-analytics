@@ -24,13 +24,13 @@ subcontract work.
 The headline gives two figures because primes report the amount two ways (see
 "Running totals" below). $35.72B adds every row. $29.79B adds only the largest
 row of each subaward. **This is not a guaranteed range.** Both figures still
-include a −$2.05B entry error (see "Entry errors"), and the true total can fall
+include a −$2.05B row that is likely an entry error (see "Entry errors"), and the true total can fall
 outside them. Tables below use the sum of all rows.
 
 By fiscal year: FY2021 $8.71B (1,870 firms), FY2022 $6.03B (1,864), FY2023
 $7.34B (1,995), FY2024 $5.71B (2,050), FY2025 $7.92B (1,905). FY2024 includes
 the −$2.05B Control Vision row; without it, FY2024 is about $7.76B. The FY2024
-dip is not a real change.
+dip comes from this row.
 
 Concentration: the top 10 firms hold 15.6% of the dollars. The top 1% of firms
 hold 34.2%. The median firm received $886K over five years.
@@ -85,7 +85,7 @@ download link, so a fresh pull can differ.
   subsidiary named for its buyer plus the original firm passes. Examples now in
   the headline (FY2021–FY2025): CACI Mastodon Design ($118.6M), CACI Azure
   Summit Technology ($57.4M), CPI Radant Technologies ($34.7M), Raytheon
-  Applied Signal Technology ($8.9M), L3Harris Kigre ($1.6M). Over five years,
+  Applied Signal Technology ($5.2M), L3Harris Kigre ($1.6M). Over five years,
   129 headline name pairs are not exact after normalization ($2.64B, 7.4% of
   the headline). Most are spelling variants, but this is the size of the
   known risk. For the acquired firms the headline is too high.
@@ -105,8 +105,10 @@ download link, so a fresh pull can differ.
   more than one row. One subaward can also appear under several spellings of
   its number (`5300033936` and `5300033936 CO8`; zero padding). Each spelling
   keeps its own largest row, so the $29.79B figure is too high for those
-  subawards. Two ways to normalize the number lower it to $29.33B or $28.50B.
-  Both also merge some different subawards (`10P0090591` and `10P0091409`), so
+  subawards. Two ways to normalize the number lower it. Using the first run of
+  digits, without leading zeros, gives $28.50B. Using that run only when it
+  has six or more digits gives $29.33B. Both also merge some different
+  subawards (`10P0090591` and `10P0091409`), so
   the script keeps the raw number.
 - **Entry errors.** Some primes typed the subaward number into the amount
   field. Northrop Grumman reported $5,300,094,091 to OPTX Imaging Systems
@@ -114,11 +116,13 @@ download link, so a fresh pull can differ.
   The script holds out rows whose amount equals the digits of the subaward
   number: 11 rows, $6.32B. For a held-out row, the mistake can also go the
   other way: the amount was typed into the number field, and the amount is
-  right. That changes about $7M. Numbers with a decimal point are not caught
-  (3 rows, about $1.9M).
-  Other entry errors stay in. The largest known one is −$2,048,119,487 from
+  right. Apart from the two Northrop rows, the held-out rows total $5.06M, of
+  which $0.76M would be in the headline. Numbers with a decimal point are not caught
+  (4 headline rows, $1.95M).
+  Other likely entry errors stay in. The largest is −$2,048,119,487 from
   Northrop Grumman to Control Vision (2024-04-10, prime award HQ014716C0035);
-  that firm's other rows are $0.4M–$3.9M. The same prime award also reports
+  that firm's other positive rows are $0.4M–$3.9M, and it has one other
+  negative row (−$11.4M). The same prime award also reports
   −$300M to Watring Technologies (2023-04-17). `summary.json` lists the 15
   largest and 15 smallest headline rows for review. The largest is $927M from
   Northrop Grumman to Technovare Systems. None of these rows was checked.
