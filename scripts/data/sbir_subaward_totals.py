@@ -326,19 +326,23 @@ def fetch_prime_obligations(keys: list[str], cache_dir: Path, workers: int = 8) 
     with httpx.Client(timeout=60) as client, ThreadPoolExecutor(workers) as pool:
         list(pool.map(lambda key: fetch(client, key), missing))
 
-    obligations = {}
-    for key in keys:
-        path = cache_path(key)
-        if path.exists():
-            obligations[key] = json.loads(path.read_text())["total_obligation"]
+    failed = [key for key in keys if not cache_path(key).exists()]
+    if failed:
+        raise SystemExit(
+            f"{len(failed)} prime award lookups failed (first: {failed[0]}). "
+            "Rerun with the same --prime-cache to retry them."
+        )
+    obligations = {key: json.loads(cache_path(key).read_text())["total_obligation"] for key in keys}
     return pd.Series(obligations, dtype="float64")
 
 
 def flag_exceeds_prime_obligation(facts: pd.DataFrame, obligations: pd.Series) -> pd.DataFrame:
     """Flag rows whose absolute amount is larger than the prime award's total obligation.
 
-    A first-tier subaward cannot be larger than the prime award it is paid from.
-    Rows whose prime award has no positive obligation on record are not flagged.
+    A first-tier subaward is paid from its prime award, so a larger amount is
+    likely an error. It can be real when the prime reports unfunded option value
+    or reports an IDV-wide subaward against one task order. Rows whose prime award
+    has no positive obligation on record are not flagged.
     """
     facts = facts.copy()
     facts["prime_total_obligation"] = facts["prime_award_unique_key"].map(obligations)
@@ -375,10 +379,19 @@ def main(argv: list[str] | None = None) -> int:
         facts["exceeds_prime_obligation"] = False
     summary = summarize(registry, facts)
     summary["prime_obligation_check"] = "run" if args.prime_cache else "not run"
+    if not args.prime_cache:
+        del summary["exceeds_prime_obligation_not_in_totals"]
     summary["inputs"] = {
         "awards": {"path": args.awards.name, "sha256": _sha256(args.awards), "rows": len(awards)},
         "subawards": [{"path": p.name, "sha256": _sha256(p)} for p in args.subawards],
     }
+    if args.prime_cache:
+        obligation = facts.drop_duplicates("prime_award_unique_key")["prime_total_obligation"]
+        summary["inputs"]["prime_awards"] = {
+            "source": USASPENDING_AWARD_URL,
+            "awards": int(len(obligation)),
+            "with_positive_obligation": int((obligation > 0).sum()),
+        }
     summary["generated_at_utc"] = datetime.now(UTC).isoformat()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)

@@ -61,7 +61,8 @@ agencies together: about $1.52B.
 7. Look up each prime award's total obligation on USAspending
    (`/api/v2/awards/{id}/`, 18,069 prime awards, pulled 2026-12-18). Hold out
    any row whose absolute amount is larger than that obligation. A first-tier
-   subaward is paid from the prime award, so it cannot be larger.
+   subaward is paid from the prime award, so a larger amount is likely an
+   error. See "Prime-obligation check" for when it can be real.
 
 Code: [`scripts/data/sbir_subaward_totals.py`](../../scripts/data/sbir_subaward_totals.py).
 
@@ -71,9 +72,11 @@ Code: [`scripts/data/sbir_subaward_totals.py`](../../scripts/data/sbir_subaward_
 |---|---|
 | SBIR.gov `award_data_no_abstract.csv` | 219,784 rows, S3 version `d3yqIFLQi7Fmi2g2eqwRwK42h7RNaud0`, pulled 2026-12-16 and again 2026-12-17 (same sha256 `75a191fe…4ded`) |
 | USAspending subawards | Ten half-year files by action date, 2020-10-01 to 2025-09-30, requested 2026-12-16 and 2026-12-17. The run's `summary.json` lists each file's sha256. |
+| USAspending prime award records | `total_obligation` for 18,069 prime awards from `/api/v2/awards/{id}/`, pulled 2026-12-18. 18,067 returned a value; 17,926 are positive. |
 
-Neither file is committed. Both are public. Neither source gives a versioned
-download link, so a fresh pull can differ.
+None of these inputs is committed. All are public. No source gives a versioned
+download link, so a fresh pull can differ. Prime obligations change as awards
+are modified, so a rerun of the check can hold out different rows.
 
 ## Known limits
 
@@ -132,15 +135,17 @@ download link, so a fresh pull can differ.
   `summary.json` lists the 15 largest and 15 smallest headline rows for
   review. The 30 rows of the earlier run were checked by hand; see "Manual
   check of 30 rows" below.
-- **Prime-obligation check.** It removes only rows that are impossible on
-  their face. A row under the prime's obligation can still be wrong. The
-  check can also remove a real row: a prime can report a subcontract's full
+- **Prime-obligation check.** It removes rows that are larger than the prime
+  award's obligation. A row under the prime's obligation can still be wrong.
+  The check can also remove a real row: a prime can report a subcontract's full
   value, including options the government has not yet funded. Of the 201
   headline rows removed, 77 are at most 1.5 times the prime's obligation (net
   −$0.13B). Some of those may be real. A subaward under an indefinite-delivery
   contract can be reported against one task order. The check then compares it
-  with that order's obligation only. 288 rows have no positive prime
-  obligation on record and are not tested. USAspending supplies both the
+  with that order's obligation only. The check also uses today's total
+  obligation, not the total on the action date. In all buckets, 288 rows have
+  no positive prime obligation on record and are not tested; 226 of them are
+  headline rows (net $0.20B). USAspending supplies both the
   subaward rows and the prime records, so they are not independent sources.
 - **Net dollars.** Report amendments can be negative. Identifier matches have
   2,369 negative rows (−$0.86B) before the name check. The headline has 1,811
@@ -153,12 +158,14 @@ download link, so a fresh pull can differ.
 On 2026-12-18 the 15 largest and 15 smallest headline rows of the earlier run
 were compared with their prime award records on USAspending and with the
 other rows of the same subaward. The prime-obligation check now removes the
-five rows marked "impossible". Dollars are millions.
+five rows marked "Exceeds prime". Three of them (Veth, Rincon, Innoflight) are
+task orders under indefinite-delivery contracts, so the subaward may cover more
+than the one order. Dollars are millions.
 
 | Firm | Prime | Amount | Prime obligation | Verdict | Reason |
 |---|---|---:|---:|---|---|
 | Technovare Systems | Northrop Grumman | 927.05 | 3,491.8 | Unresolved | Firm's other rows on this prime are $0.66M and −$0.14M |
-| Veth Research Associates | Alion (now HII) | 325.78 | 32.4 | Impossible | Ten times the prime's obligation |
+| Veth Research Associates | Alion (now HII) | 325.78 | 32.4 | Exceeds prime | Ten times the prime's obligation |
 | Strategic Technology Consulting | General Dynamics Land Systems | 201.51 | 1,213.3 | Unresolved | Firm's other row on this prime is $4.39M |
 | Paragon Space Development | Northrop Grumman | 180.74 | 1,795.0 | Running total likely | Same subaward reported $116.20M in 2021 |
 | Canvas II | CQ JV | 165.24 | 238.6 | Plausible | |
@@ -167,14 +174,14 @@ five rows marked "impossible". Dollars are millions.
 | TechSource | Triad National Security | 125.00 | 36,360.3 | Plausible | 91 rows on this prime |
 | Paragon Space Development | Northrop Grumman | 116.20 | 1,795.0 | Plausible | First row of the subaward |
 | Astrion Group | Amentum Technology | 114.99 | 1,280.6 | Plausible | |
-| Rincon Research | L-3 (now L3Harris) | 112.80 | 37.4 | Impossible | Three times the prime's obligation |
+| Rincon Research | L-3 (now L3Harris) | 112.80 | 37.4 | Exceeds prime | Three times the prime's obligation |
 | Ginkgo Bioworks | Missouri Dept. of Health | 88.00 | 668.7 | Plausible | |
 | SEAKR Engineering | Lockheed Martin | 85.99 | 7,479.8 | Running total | Subaward reported $59.30M to $85.99M eight times |
 | SEAKR Engineering | Lockheed Martin | 85.59 | 7,479.8 | Running total | Same subaward |
 | SEAKR Engineering | Lockheed Martin | 85.10 | 7,479.8 | Running total | Same subaward |
-| Control Vision | Northrop Grumman | −2,048.12 | 283.8 | Impossible | Seven times the prime's obligation |
-| Watring Technologies | Northrop Grumman | −300.25 | 283.8 | Impossible | Larger than the obligation; earlier rows total $14.65M |
-| Innoflight | Northrop Grumman | −39.65 | 0.2 | Impossible | Prime obligated $0.2M |
+| Control Vision | Northrop Grumman | −2,048.12 | 283.8 | Exceeds prime | Seven times the prime's obligation |
+| Watring Technologies | Northrop Grumman | −300.25 | 283.8 | Exceeds prime | Larger than the obligation; earlier rows total $14.65M |
+| Innoflight | Northrop Grumman | −39.65 | 0.2 | Exceeds prime | Prime obligated $0.2M |
 | Orbis Sibro | Electric Boat | −37.42 | 1,360.3 | Unresolved | No earlier positive row in FY2021–FY2025 |
 | Foster-Miller | General Atomics | −30.79 | 762.9 | Plausible correction | Subaward reported $36.49M five times |
 | Paragon Space Development | Northrop Grumman | −18.30 | 1,795.0 | Plausible correction | Subaward has $135M of earlier rows |
