@@ -16,31 +16,35 @@ subcontract work.
 
 | Bucket | Firms | Subaward facts | Net reported dollars |
 |---|---:|---:|---:|
-| Headline: identifier match, names agree | 3,725 | 57,692 | $29.79B–$35.72B |
-| Identifier match, names disagree or name missing (not in headline) | 212 | 6,649 | $23.77B |
-| Exact-name match only, no identifier (not in headline) | 246 | 5,206 | $4.66B |
+| Headline: identifier match, names agree | 3,715 | 57,491 | $30.79B–$36.99B |
+| Identifier match, names disagree or name missing (not in headline) | 212 | 6,635 | $22.87B |
+| Exact-name match only, no identifier (not in headline) | 245 | 5,176 | $3.64B |
 | Amount equals the subaward number (not in any bucket) | — | 11 | $6.32B |
+| Amount larger than the prime award's total obligation (not in any bucket) | — | 245 | $0.64B net |
 
 The headline gives two figures because primes report the amount two ways (see
-"Running totals" below). $35.72B adds every row. $29.79B adds only the largest
-row of each subaward. **This is not a guaranteed range.** Both figures still
-include a −$2.05B row that is likely an entry error (see "Entry errors"),
-and the true total can fall outside them. Tables below use the sum of all rows.
+"Running totals" below). $36.99B adds every row. $30.79B adds only the largest
+row of each subaward. **This is not a guaranteed range.** Rows with errors
+that the two rules below do not catch stay in, and the true total can fall
+outside it. Tables below use the sum of all rows.
 
-By fiscal year: FY2021 $8.71B (1,870 firms), FY2022 $6.03B (1,864), FY2023
-$7.34B (1,995), FY2024 $5.71B (2,050), FY2025 $7.92B (1,905). FY2024 includes
-the −$2.05B Control Vision row; without it, FY2024 is about $7.76B. The FY2024
-dip comes from this row.
+The range was $29.79B–$35.72B before the prime-obligation check. The check
+removed 201 headline rows: +$1.11B of positive rows and −$2.39B of negative
+rows. The largest was −$2,048,119,487 from Northrop Grumman to Control Vision
+on a prime award with $283.8M obligated.
 
-Concentration: the top 10 firms hold 15.6% of the dollars. The top 1% of firms
-hold 34.2%. The median firm received $886K over five years.
+By fiscal year: FY2021 $8.45B (1,863 firms), FY2022 $5.92B (1,854), FY2023
+$7.53B (1,990), FY2024 $7.30B (2,045), FY2025 $7.78B (1,903).
 
-By instrument: contracts $32.76B (2,796 firms); assistance $2.96B (1,292
+Concentration: the top 10 firms hold 14.9% of the dollars. The top 1% of firms
+hold 32.2%. The median firm received $876K over five years.
+
+By instrument: contracts $34.06B (2,789 firms); assistance $2.94B (1,287
 firms).
 
-By awarding agency of the prime award: DoD $26.10B (2,535 firms), GSA $3.21B
-(538), NASA $2.13B (458), HHS $1.70B (506), DOE $1.01B (497). All other
-agencies together: about $1.56B.
+By awarding agency of the prime award: DoD $27.58B (2,533 firms), GSA $3.06B
+(533), NASA $2.13B (458), HHS $1.69B (504), DOE $1.01B (496). All other
+agencies together: about $1.52B.
 
 ## Method
 
@@ -54,6 +58,10 @@ agencies together: about $1.56B.
    (`company_name_similarity`, token-set, `recipient-v1`, threshold 0.8).
 5. Count only identifier matches whose names agree in the headline.
 6. Hold out any row whose amount equals the digits of its subaward number.
+7. Look up each prime award's total obligation on USAspending
+   (`/api/v2/awards/{id}/`, 18,069 prime awards, pulled 2026-12-18). Hold out
+   any row whose absolute amount is larger than that obligation. A first-tier
+   subaward is paid from the prime award, so it cannot be larger.
 
 Code: [`scripts/data/sbir_subaward_totals.py`](../../scripts/data/sbir_subaward_totals.py).
 
@@ -78,15 +86,15 @@ download link, so a fresh pull can differ.
   award rows. After an acquisition, the UEI belongs to the buyer. Without the
   name check, Raytheon matched to Photon Research Associates ($10.40B),
   BAE Systems to OASYS Technology ($7.52B) and Smiths Detection to Cyrano
-  Sciences ($0.92B). The name check moves these out of the
-  headline.
+  Sciences ($0.92B before the prime-obligation check, which removed one
+  $858M row). The name check moves these out of the headline.
 - **The name check misses buyers that keep the old name.** Token-set scoring
   gives full agreement when every word of one name is inside the other. A
   subsidiary named for its buyer plus the original firm passes. Examples now in
-  the headline (FY2021–FY2025): CACI Mastodon Design ($118.6M), CACI Azure
-  Summit Technology ($57.4M), CPI Radant Technologies ($34.7M), Raytheon
+  the headline (FY2021–FY2025): CACI Mastodon Design ($118.3M), CACI Azure
+  Summit Technology ($48.8M), CPI Radant Technologies ($34.6M), Raytheon
   Applied Signal Technology ($5.2M), L3Harris Kigre ($1.6M). Over five years,
-  129 headline name pairs are not exact after normalization ($2.64B, 7.4% of
+  129 headline name pairs are not exact after normalization ($2.56B, 6.9% of
   the headline). Most are spelling variants, but this is the size of the
   known risk. For the acquired firms the headline is too high.
 - **The name check also drops renamed firms.** The disagree bucket mixes
@@ -101,14 +109,14 @@ download link, so a fresh pull can differ.
   others as an increment, and no field says which. One SEAKR Engineering
   subaward from Lockheed Martin has rows of $59M, $74M, $74M, $82M, $85M, $85M,
   $86M and $86M, then later rows of $0.1M to $4M. Adding all rows counts the
-  running total many times. Of 41,317 headline subaward numbers, 5,239 have
+  running total many times. Of 41,129 headline subaward numbers, 5,230 have
   more than one row. One subaward can also appear under several spellings of
   its number (`5300033936` and `5300033936 CO8`; zero padding). Each spelling
-  keeps its own largest row, so the $29.79B figure is too high for those
+  keeps its own largest row, so the $30.79B figure is too high for those
   subawards. Two ways to normalize the number lower it. Using the first run of
-  digits, without leading zeros, gives $28.50B (numbers with no such run share
+  digits, without leading zeros, gives $29.50B (numbers with no such run share
   one group per firm and prime award). Using that run only when it
-  has six or more digits gives $29.33B. Both also merge some different
+  has six or more digits gives $30.32B. Both also merge some different
   subawards (`10P0090591` and `10P0091409`), so
   the script keeps the raw number.
 - **Entry errors.** Some primes typed the subaward number into the amount
@@ -120,18 +128,70 @@ download link, so a fresh pull can differ.
   right. Apart from the two Northrop rows, the held-out rows total
   $5.06M, of which $0.76M would be in the headline. Numbers with a decimal point are not caught
   (5 headline rows, $2.03M).
-  Other likely entry errors stay in. The largest is −$2,048,119,487 from
-  Northrop Grumman to Control Vision (2024-04-10, prime award HQ014716C0035);
-  that firm's other positive rows are $0.4M–$3.9M, and it has one other
-  negative row (−$11.4M). The same prime award also reports
-  −$300M to Watring Technologies (2023-04-17). `summary.json` lists the 15
-  largest and 15 smallest headline rows for review. The largest is $927M from
-  Northrop Grumman to Technovare Systems. None of these rows was checked.
-- **Net dollars.** Report amendments can be negative. Identifier matches had
-  2,372 negative rows (−$3.25B) before the name check. The headline has 1,814
-  negative rows (−$2.68B), of which −$2.12B is in FY2024. Totals are net.
-- **GSA.** GSA's $3.21B likely reflects assisted acquisitions that GSA awards
+  Other entry errors stay in unless the prime-obligation check catches them.
+  `summary.json` lists the 15 largest and 15 smallest headline rows for
+  review. The 30 rows of the earlier run were checked by hand; see "Manual
+  check of 30 rows" below.
+- **Prime-obligation check.** It removes only rows that are impossible on
+  their face. A row under the prime's obligation can still be wrong. The
+  check can also remove a real row: a prime can report a subcontract's full
+  value, including options the government has not yet funded. Of the 201
+  headline rows removed, 77 are at most 1.5 times the prime's obligation (net
+  −$0.13B). Some of those may be real. A subaward under an indefinite-delivery
+  contract can be reported against one task order. The check then compares it
+  with that order's obligation only. 288 rows have no positive prime
+  obligation on record and are not tested. USAspending supplies both the
+  subaward rows and the prime records, so they are not independent sources.
+- **Net dollars.** Report amendments can be negative. Identifier matches have
+  2,369 negative rows (−$0.86B) before the name check. The headline has 1,811
+  negative rows (−$0.29B). Totals are net.
+- **GSA.** GSA's $3.06B likely reflects assisted acquisitions that GSA awards
   for other agencies. This was not checked.
+
+## Manual check of 30 rows
+
+On 2026-12-18 the 15 largest and 15 smallest headline rows of the earlier run
+were compared with their prime award records on USAspending and with the
+other rows of the same subaward. The prime-obligation check now removes the
+five rows marked "impossible". Dollars are millions.
+
+| Firm | Prime | Amount | Prime obligation | Verdict | Reason |
+|---|---|---:|---:|---|---|
+| Technovare Systems | Northrop Grumman | 927.05 | 3,491.8 | Unresolved | Firm's other rows on this prime are $0.66M and −$0.14M |
+| Veth Research Associates | Alion (now HII) | 325.78 | 32.4 | Impossible | Ten times the prime's obligation |
+| Strategic Technology Consulting | General Dynamics Land Systems | 201.51 | 1,213.3 | Unresolved | Firm's other row on this prime is $4.39M |
+| Paragon Space Development | Northrop Grumman | 180.74 | 1,795.0 | Running total likely | Same subaward reported $116.20M in 2021 |
+| Canvas II | CQ JV | 165.24 | 238.6 | Plausible | |
+| The Kenific Group | Maximus Federal Services | 139.87 | 3,314.9 | Plausible | |
+| Nammo Defense Systems | General Dynamics OTS | 132.28 | 219.7 | Plausible | Firm is now a large company |
+| TechSource | Triad National Security | 125.00 | 36,360.3 | Plausible | 91 rows on this prime |
+| Paragon Space Development | Northrop Grumman | 116.20 | 1,795.0 | Plausible | First row of the subaward |
+| Astrion Group | Amentum Technology | 114.99 | 1,280.6 | Plausible | |
+| Rincon Research | L-3 (now L3Harris) | 112.80 | 37.4 | Impossible | Three times the prime's obligation |
+| Ginkgo Bioworks | Missouri Dept. of Health | 88.00 | 668.7 | Plausible | |
+| SEAKR Engineering | Lockheed Martin | 85.99 | 7,479.8 | Running total | Subaward reported $59.30M to $85.99M eight times |
+| SEAKR Engineering | Lockheed Martin | 85.59 | 7,479.8 | Running total | Same subaward |
+| SEAKR Engineering | Lockheed Martin | 85.10 | 7,479.8 | Running total | Same subaward |
+| Control Vision | Northrop Grumman | −2,048.12 | 283.8 | Impossible | Seven times the prime's obligation |
+| Watring Technologies | Northrop Grumman | −300.25 | 283.8 | Impossible | Larger than the obligation; earlier rows total $14.65M |
+| Innoflight | Northrop Grumman | −39.65 | 0.2 | Impossible | Prime obligated $0.2M |
+| Orbis Sibro | Electric Boat | −37.42 | 1,360.3 | Unresolved | No earlier positive row in FY2021–FY2025 |
+| Foster-Miller | General Atomics | −30.79 | 762.9 | Plausible correction | Subaward reported $36.49M five times |
+| Paragon Space Development | Northrop Grumman | −18.30 | 1,795.0 | Plausible correction | Subaward has $135M of earlier rows |
+| Foster-Miller | General Atomics | −12.26 | 762.9 | Plausible correction | Subaward reported $14.61M five times |
+| Control Vision | Northrop Grumman | −11.40 | 1,526.5 | Unresolved | Earlier row on this subaward is $0.77M |
+| Sierra Nevada | Lockheed Martin | −10.51 | 51.5 | Plausible correction | Subaward reported about $17M–$19M repeatedly |
+| Cepeda Associates | Electric Boat | −6.58 | 32,165.9 | Plausible correction | Subaward reported $16.30M earlier |
+| Systima Technologies | Lockheed Martin | −6.03 | 5,478.2 | Plausible correction | Subaward reported $20.64M earlier |
+| Spotlight Therapeutics | University of Wisconsin | −4.14 | 27.0 | Plausible correction | Subaward reported $5.38M earlier |
+| Scot Forge | Electric Boat | −3.98 | 35,752.9 | Plausible correction | Same subaward later +$6.68M and −$1.35M |
+| Marotta Controls | Alliant Techsystems | −3.76 | 149.1 | Plausible correction | Subaward reported $4.13M twice |
+| Marotta Controls | Alliant Techsystems | −3.76 | 149.1 | Plausible correction | Same subaward |
+
+"Plausible" means the row fits under its prime award and looks normal next to
+the subaward's other rows. It does not mean the row was confirmed. If the two
+unresolved positive rows (Technovare, Strategic Technology Consulting) are
+also wrong, the headline falls by $1.13B at both ends.
 
 ## Relation to earlier work
 
@@ -139,7 +199,8 @@ download link, so a fresh pull can differ.
 contract subawards, FY2021–FY2025. That note marks the figure as pre-fix: its
 de-version key included the amount. It also had no name check and no
 entry-error rule. Do not compare it to this note. PR #906 first reported
-FY2025 alone as $7.91B; this note replaces that figure.
+FY2025 alone as $7.91B, and PR #907 reported $29.79B–$35.72B for five years;
+this note replaces both figures.
 
 ## Reproduce
 
@@ -147,5 +208,6 @@ FY2025 alone as $7.91B; this note replaces that figure.
 uv run python scripts/data/sbir_subaward_totals.py \
     --awards award_data_no_abstract.csv \
     --subawards subawards_fy2021a.zip ... subawards_fy2025b.zip \
-    --output-dir reports/sbir_subaward_totals
+    --output-dir reports/sbir_subaward_totals \
+    --prime-cache prime_award_cache
 ```
