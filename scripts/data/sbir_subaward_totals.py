@@ -20,7 +20,8 @@ apart.
 Rows whose amount equals the digits of the subaward number are entry errors
 and are held out. Some primes report running totals and others increments, so
 the headline is given both as the sum of all rows and as the sum of the
-largest row per subaward.
+largest row per subaward. With ``--prime-cache``, rows whose absolute amount is
+larger than the prime award's total obligation on USAspending are also held out.
 
 Source limits (USAspending subawards from SAM.gov/FSRS): first-tier only, reported
 by the prime, subject to the FFATA reporting threshold, and incomplete. Absence
@@ -30,7 +31,8 @@ Usage:
     python scripts/data/sbir_subaward_totals.py \\
         --awards award_data_no_abstract.csv \\
         --subawards subawards_fy2021.zip ... subawards_fy2025.zip \\
-        --output-dir reports/sbir_subaward_totals
+        --output-dir reports/sbir_subaward_totals \\
+        --prime-cache prime_award_cache
 """
 
 from __future__ import annotations
@@ -38,10 +40,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 
+import httpx
 import pandas as pd
 
 from sbir_etl.identity import CompanyNameMetric, CompanyNameProfile, company_name_similarity
@@ -53,6 +59,7 @@ from sbir_etl.supply_chain.subaward_network import (
 
 EPISTEMIC_TIER = "exploratory"
 NAME_AGREEMENT_THRESHOLD = 0.8
+USASPENDING_AWARD_URL = "https://api.usaspending.gov/api/v2/awards/{}/"
 
 _SUBAWARD_COLUMNS = [
     "prime_award_unique_key",
@@ -180,6 +187,9 @@ def _concentration(by_firm: pd.Series) -> dict[str, float]:
 def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
     entry_errors = facts[facts["amount_is_subaward_number"]]
     facts = facts[~facts["amount_is_subaward_number"]]
+    over_prime = facts[facts["exceeds_prime_obligation"]]
+    no_obligation = int((~(facts["prime_total_obligation"] > 0)).sum())
+    facts = facts[~facts["exceeds_prime_obligation"]]
     identified = facts[facts["evidence_grade"] == EvidenceGrade.VERIFIED_IDENTIFIER.value]
     verified = identified[identified["name_agreement"] == "agree"]
     name_conflicts = identified[identified["name_agreement"] != "agree"]
@@ -250,6 +260,24 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
                 .to_json(orient="records")
             ),
         },
+        "exceeds_prime_obligation_not_in_totals": {
+            "facts": int(len(over_prime)),
+            "net_amount": round(float(over_prime["subaward_amount"].sum()), 2),
+            "facts_with_no_prime_obligation_to_test": no_obligation,
+            "rows": json.loads(
+                over_prime.assign(abs_amount=over_prime["subaward_amount"].abs())
+                .nlargest(30, "abs_amount")[
+                    [
+                        "subawardee_name",
+                        "prime_name",
+                        "prime_award_piid",
+                        "subaward_amount",
+                        "prime_total_obligation",
+                    ]
+                ]
+                .to_json(orient="records")
+            ),
+        },
         "largest_verified_facts_for_review": json.loads(
             verified.nlargest(15, "subaward_amount")[
                 ["subawardee_name", "prime_name", "prime_award_piid", "subaward_amount"]
@@ -266,21 +294,105 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
     }
 
 
+def fetch_prime_obligations(keys: list[str], cache_dir: Path, workers: int = 8) -> pd.Series:
+    """Return each prime award's total obligation from USAspending, cached per award.
+
+    A key that USAspending does not return (HTTP 404) maps to NaN. If any lookup
+    still fails after retries, the run exits; rerunning fetches only the keys
+    that have no cache file.
+    """
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    def cache_path(key: str) -> Path:
+        return cache_dir / f"{hashlib.sha256(key.encode()).hexdigest()[:32]}.json"
+
+    def fetch(client: httpx.Client, key: str) -> None:
+        for attempt in range(4):
+            try:
+                response = client.get(USASPENDING_AWARD_URL.format(quote(key, safe="")))
+                if response.status_code == 404:
+                    payload: dict[str, object] = {}
+                else:
+                    response.raise_for_status()
+                    payload = response.json()
+                break
+            except (httpx.HTTPError, ValueError):
+                time.sleep(2**attempt)
+        else:
+            return
+        record = {"key": key, "total_obligation": payload.get("total_obligation")}
+        cache_path(key).write_text(json.dumps(record))
+
+    missing = [key for key in keys if not cache_path(key).exists()]
+    with httpx.Client(timeout=60) as client, ThreadPoolExecutor(workers) as pool:
+        list(pool.map(lambda key: fetch(client, key), missing))
+
+    failed = [key for key in keys if not cache_path(key).exists()]
+    if failed:
+        raise SystemExit(
+            f"{len(failed)} prime award lookups failed (first: {failed[0]}). "
+            "Rerun with the same --prime-cache to retry them."
+        )
+    obligations = {key: json.loads(cache_path(key).read_text())["total_obligation"] for key in keys}
+    return pd.Series(obligations, dtype="float64")
+
+
+def flag_exceeds_prime_obligation(facts: pd.DataFrame, obligations: pd.Series) -> pd.DataFrame:
+    """Flag rows whose absolute amount is larger than the prime award's total obligation.
+
+    A first-tier subaward is paid from its prime award, so a larger amount is
+    likely an error. It can be real when the prime reports unfunded option value
+    or reports an IDV-wide subaward against one task order. Rows whose prime award
+    has no positive obligation on record are not flagged.
+    """
+    facts = facts.copy()
+    facts["prime_total_obligation"] = facts["prime_award_unique_key"].map(obligations)
+    known = facts["prime_total_obligation"] > 0
+    facts["exceeds_prime_obligation"] = (
+        known & (facts["subaward_amount"].abs() > facts["prime_total_obligation"])
+    ).fillna(False)
+    return facts
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--awards", type=Path, required=True)
     parser.add_argument("--subawards", type=Path, required=True, nargs="+")
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument(
+        "--prime-cache",
+        type=Path,
+        help="Directory for cached USAspending prime award records. Without it, the "
+        "prime-obligation check does not run.",
+    )
     args = parser.parse_args(argv)
 
     awards = pd.read_csv(args.awards, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     registry = build_sbir_awardee_registry(awards.replace("", pd.NA))
     facts = _match(registry, args.subawards)
+    if args.prime_cache:
+        keys = sorted(facts["prime_award_unique_key"].dropna().unique())
+        facts = flag_exceeds_prime_obligation(
+            facts, fetch_prime_obligations(keys, args.prime_cache)
+        )
+    else:
+        facts["prime_total_obligation"] = float("nan")
+        facts["exceeds_prime_obligation"] = False
     summary = summarize(registry, facts)
+    summary["prime_obligation_check"] = "run" if args.prime_cache else "not run"
+    if not args.prime_cache:
+        del summary["exceeds_prime_obligation_not_in_totals"]
     summary["inputs"] = {
         "awards": {"path": args.awards.name, "sha256": _sha256(args.awards), "rows": len(awards)},
         "subawards": [{"path": p.name, "sha256": _sha256(p)} for p in args.subawards],
     }
+    if args.prime_cache:
+        obligation = facts.drop_duplicates("prime_award_unique_key")["prime_total_obligation"]
+        summary["inputs"]["prime_awards"] = {
+            "source": USASPENDING_AWARD_URL,
+            "awards": int(len(obligation)),
+            "with_positive_obligation": int((obligation > 0).sum()),
+        }
     summary["generated_at_utc"] = datetime.now(UTC).isoformat()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
