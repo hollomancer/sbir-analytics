@@ -297,8 +297,9 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
 def fetch_prime_obligations(keys: list[str], cache_dir: Path, workers: int = 8) -> pd.Series:
     """Return each prime award's total obligation from USAspending, cached per award.
 
-    A key that USAspending does not return, or that failed after retries, maps to
-    NaN. Rerunning fetches only the keys that have no cache file.
+    A key that USAspending does not return (HTTP 404) maps to NaN. If any lookup
+    still fails after retries, the run exits; rerunning fetches only the keys
+    that have no cache file.
     """
     cache_dir.mkdir(parents=True, exist_ok=True)
 
