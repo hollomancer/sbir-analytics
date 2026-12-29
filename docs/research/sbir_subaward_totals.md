@@ -16,35 +16,37 @@ subcontract work.
 
 | Bucket | Firms | Subaward facts | Net reported dollars |
 |---|---:|---:|---:|
-| Headline: identifier match, names agree | 3,715 | 57,491 | $30.79B–$36.99B |
-| Identifier match, names disagree or name missing (not in headline) | 212 | 6,635 | $22.87B |
+| Headline: identifier match, names agree or firm renamed | 3,744 | 58,136 | $31.72B–$37.99B |
+| of which: renamed, subawardee is its own parent | 20 | 340 | $0.58B |
+| of which: renamed, another company is the parent | 11 | 305 | $0.41B |
+| Identifier match, no name link (not in headline) | 181 | 5,990 | $21.88B |
 | Exact-name match only, no identifier (not in headline) | 245 | 5,176 | $3.64B |
 | Amount equals the subaward number (not in any bucket) | — | 11 | $6.32B |
 | Amount larger than the prime award's total obligation (not in any bucket) | — | 245 | $0.64B net |
 
 The headline gives two figures because primes report the amount two ways (see
-"Running totals" below). $36.99B adds every row. $30.79B adds only the largest
+"Running totals" below). $37.99B adds every row. $31.72B adds only the largest
 row of each subaward. **This is not a guaranteed range.** Rows with errors
 that the two rules below do not catch stay in, and the true total can fall
 outside it. Tables below use the sum of all rows.
 
-The range was $29.79B–$35.72B before the prime-obligation check. The check
-removed 201 headline rows: +$1.11B of positive rows and −$2.39B of negative
-rows. The largest was −$2,048,119,487 from Northrop Grumman to Control Vision
+Before the renamed firms were added, the range was $30.79B–$36.99B. Before
+the prime-obligation check, it was $30.76B–$36.74B. The check removed 206
+headline rows: +$1.14B of positive rows and −$2.39B of negative rows. The largest was −$2,048,119,487 from Northrop Grumman to Control Vision
 on a prime award with $283.8M obligated.
 
-By fiscal year: FY2021 $8.45B (1,863 firms), FY2022 $5.92B (1,854), FY2023
-$7.53B (1,990), FY2024 $7.30B (2,045), FY2025 $7.78B (1,903).
+By fiscal year: FY2021 $8.51B (1,882 firms), FY2022 $6.42B (1,871), FY2023
+$7.68B (2,004), FY2024 $7.44B (2,067), FY2025 $7.94B (1,918).
 
-Concentration: the top 10 firms hold 14.9% of the dollars. The top 1% of firms
-hold 32.2%. The median firm received $876K over five years.
+Concentration: the top 10 firms hold 14.7% of the dollars. The top 1% of firms
+hold 32.1%. The median firm received $879K over five years.
 
-By instrument: contracts $34.06B (2,789 firms); assistance $2.94B (1,287
+By instrument: contracts $35.03B (2,815 firms); assistance $2.96B (1,292
 firms).
 
-By awarding agency of the prime award: DoD $27.58B (2,533 firms), GSA $3.06B
-(533), NASA $2.13B (458), HHS $1.69B (504), DOE $1.01B (496). All other
-agencies together: about $1.52B.
+By awarding agency of the prime award: DoD $28.00B (2,557 firms), GSA $3.19B
+(539), NASA $2.13B (464), HHS $1.69B (508), DOE $1.44B (498). All other
+agencies together: about $1.53B.
 
 ## Method
 
@@ -56,7 +58,13 @@ agencies together: about $1.52B.
    superseded report versions.
 4. Check each identifier match by name with `sbir_etl.identity`
    (`company_name_similarity`, token-set, `recipient-v1`, threshold 0.8).
-5. Count only identifier matches whose names agree in the headline.
+5. Sort identifier matches whose names disagree. Call the firm renamed when
+   the two names share a distinctive word (not a word such as "Systems" or
+   "Technologies"), or one name is the initials of the other. Two renames that
+   share no word are listed by hand: Invincea Labs to Two Six Labs, and Cree
+   Research to Wolfspeed. A renamed firm is "owned" when the subaward files
+   give a parent company with a different name. Count identifier matches whose
+   names agree, and renamed firms, in the headline.
 6. Hold out any row whose amount equals the digits of its subaward number.
 7. Look up each prime award's total obligation on USAspending
    (`/api/v2/awards/{id}/`, 18,069 prime awards, pulled 2026-12-18). Hold out
@@ -97,29 +105,46 @@ are modified, so a rerun of the check can hold out different rows.
   the headline (FY2021–FY2025): CACI Mastodon Design ($118.3M), CACI Azure
   Summit Technology ($48.8M), CPI Radant Technologies ($34.6M), Raytheon
   Applied Signal Technology ($5.2M), L3Harris Kigre ($1.6M). Over five years,
-  129 headline name pairs are not exact after normalization ($2.56B, 6.9% of
-  the headline). Most are spelling variants, but this is the size of the
+  129 name pairs that pass the check are not exact after normalization ($2.56B,
+  6.7% of the headline). Most are spelling variants, but this is the size of the
   known risk. For the acquired firms the headline is too high.
-- **The name check also drops renamed firms.** The disagree bucket mixes
-  acquirers with firms that changed their name. Examples (FY2021–FY2025):
-  Globe Rubber Works to Globe Composite Solutions ($179.2M), Alpha Beta
-  Technologies to ABT ($26.9M).
-  For these firms the headline is too low. The disagree bucket needs a manual
-  review before any part of it moves into the headline.
+- **Renamed firms.** The name check drops firms that changed their name. The
+  rename rule (Method step 5) puts 31 of them back, $0.99B net. The largest
+  are Edgewater Technology Associates to Edgewater Federal Solutions
+  ($429.9M), Globe Rubber Works to Globe Composite Solutions ($179.2M, parent
+  ESCO Technologies), Invincea Labs to Two Six Labs ($85.4M), BlackHorse
+  Solutions to BlackHorse, a Parsons LLC ($63.0M) and DCI Solutions to Defense
+  Contracting Inc ($54.1M). The "owned" group, $0.41B, is a firm now held by a
+  larger company. It is in the headline because the firm itself still does
+  the work, but a reader who wants only independent firms can subtract it.
+  The parent field comes from the prime's report and was not checked
+  elsewhere. Some owned firms are owned by their own holding company (Two Six
+  Labs Holdings) or by a firm with the old name (Abt Associates).
+- **The rename rule misses renames that share no word.** These stay out of the
+  headline. The largest possible case is Millennium Engineering and
+  Integration to Axient ($179.7M), which looks like a rebrand but was not
+  verified. The rule can also link a buyer that shares one word with the firm
+  it bought. The 181 firms left out ($21.88B) are almost all buyers: Raytheon
+  for Photon Research Associates ($10.40B), BAE Systems for OASYS Technology
+  ($7.52B) and ALPHATECH ($0.05B), General Dynamics Mission Systems for
+  Digital System Resources and Progeny Systems ($0.90B), Kratos for RT Logic
+  ($0.54B), CGI Federal for Morgan Research ($0.22B). SBIR.gov keeps only one
+  name per identifier, so its award history cannot separate renames from
+  buyers.
 - **Firm size today is unknown.** A firm that won an SBIR award decades ago may
   no longer be small. The count does not test current size.
 - **Running totals.** Primes report some subawards as a running total and
   others as an increment, and no field says which. One SEAKR Engineering
   subaward from Lockheed Martin has rows of $59M, $74M, $74M, $82M, $85M, $85M,
   $86M and $86M, then later rows of $0.1M to $4M. Adding all rows counts the
-  running total many times. Of 41,129 headline subaward numbers, 5,230 have
+  running total many times. Of 41,566 headline subaward numbers, 5,286 have
   more than one row. One subaward can also appear under several spellings of
   its number (`5300033936` and `5300033936 CO8`; zero padding). Each spelling
-  keeps its own largest row, so the $30.79B figure is too high for those
+  keeps its own largest row, so the $31.72B figure is too high for those
   subawards. Two ways to normalize the number lower it. Using the first run of
-  digits, without leading zeros, gives $29.50B (numbers with no such run share
+  digits, without leading zeros, gives $30.40B (numbers with no such run share
   one group per firm and prime award). Using that run only when it
-  has six or more digits gives $30.32B. Both also merge some different
+  has six or more digits gives $31.23B. Both also merge some different
   subawards (`10P0090591` and `10P0091409`), so
   the script keeps the raw number.
 - **Entry errors.** Some primes typed the subaward number into the amount
@@ -139,8 +164,8 @@ are modified, so a rerun of the check can hold out different rows.
   award's obligation. A row under the prime's obligation can still be wrong.
   The check can also remove a real row: a prime can report a subcontract's full
   value, including options the government has not yet funded. Of the 201
-  headline rows removed, 77 are at most 1.5 times the prime's obligation (net
-  −$0.13B). Some of those may be real. A subaward under an indefinite-delivery
+  headline rows removed, 81 are at most 1.5 times the prime's obligation (net
+  −$0.10B). Some of those may be real. A subaward under an indefinite-delivery
   contract can be reported against one task order. The check then compares it
   with that order's obligation only. The check also uses today's total
   obligation, not the total on the action date. In all buckets, 288 rows have
@@ -148,8 +173,8 @@ are modified, so a rerun of the check can hold out different rows.
   headline rows (net $0.20B). USAspending supplies both the
   subaward rows and the prime records, so they are not independent sources.
 - **Net dollars.** Report amendments can be negative. Identifier matches have
-  2,369 negative rows (−$0.86B) before the name check. The headline has 1,811
-  negative rows (−$0.29B). Totals are net.
+  2,369 negative rows (−$0.86B) before the name check. The headline has 1,818
+  negative rows (−$0.30B). Totals are net.
 - **GSA.** GSA's $3.06B likely reflects assisted acquisitions that GSA awards
   for other agencies. This was not checked.
 
@@ -206,8 +231,9 @@ also wrong, the headline falls by $1.13B at both ends.
 contract subawards, FY2021–FY2025. That note marks the figure as pre-fix: its
 de-version key included the amount. It also had no name check and no
 entry-error rule. Do not compare it to this note. PR #906 first reported
-FY2025 alone as $7.91B, and PR #907 reported $29.79B–$35.72B for five years;
-this note replaces both figures.
+FY2025 alone as $7.91B, PR #907 reported $29.79B–$35.72B for five years, and
+PR #908 reported $30.79B–$36.99B before renamed firms were added. This note
+replaces all three figures.
 
 ## Reproduce
 
