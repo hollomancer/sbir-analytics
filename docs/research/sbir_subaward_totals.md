@@ -17,7 +17,7 @@ subcontract work.
 | Bucket | Firms | Subaward facts | Net reported dollars |
 |---|---:|---:|---:|
 | Headline: identifier match, names agree or firm renamed | 3,744 | 58,136 | $31.72B–$37.99B |
-| of which: renamed, subawardee is its own parent | 20 | 340 | $0.58B |
+| of which: renamed, no other parent reported | 20 | 340 | $0.58B |
 | of which: renamed, another company is the parent | 11 | 305 | $0.41B |
 | Identifier match, no name link (not in headline) | 181 | 5,990 | $21.88B |
 | Exact-name match only, no identifier (not in headline) | 245 | 5,176 | $3.64B |
@@ -63,7 +63,9 @@ agencies together: about $1.53B.
    "Technologies"), or one name is the initials of the other. Two renames that
    share no word are listed by hand: Invincea Labs to Two Six Labs, and Cree
    Research to Wolfspeed. A renamed firm is "owned" when the subaward files
-   give a parent company with a different name. Count identifier matches whose
+   most often give a parent company with a different name. Otherwise it is
+   "no other parent reported"; for most of those firms the parent field is
+   empty. Count identifier matches whose
    names agree, and renamed firms, in the headline.
 6. Hold out any row whose amount equals the digits of its subaward number.
 7. Look up each prime award's total obligation on USAspending
@@ -107,24 +109,33 @@ are modified, so a rerun of the check can hold out different rows.
   Applied Signal Technology ($5.2M), L3Harris Kigre ($1.6M). Over five years,
   129 name pairs that pass the check are not exact after normalization ($2.56B,
   6.7% of the headline). Most are spelling variants, but this is the size of the
-  known risk. For the acquired firms the headline is too high.
+  known risk. If only independent firms should count, the headline is too high
+  for these acquired units. The same holds for the "owned" renamed firms
+  below.
 - **Renamed firms.** The name check drops firms that changed their name. The
   rename rule (Method step 5) puts 31 of them back, $0.99B net. The largest
   are Edgewater Technology Associates to Edgewater Federal Solutions
   ($429.9M), Globe Rubber Works to Globe Composite Solutions ($179.2M, parent
   ESCO Technologies), Invincea Labs to Two Six Labs ($85.4M), BlackHorse
   Solutions to BlackHorse, a Parsons LLC ($63.0M) and DCI Solutions to Defense
-  Contracting Inc ($54.1M). The "owned" group, $0.41B, is a firm now held by a
-  larger company. It is in the headline because the firm itself still does
-  the work, but a reader who wants only independent firms can subtract it.
+  Contracting Inc ($54.1M). None of these renames was checked against public
+  record. The "owned" group, $0.41B, is mostly firms now held by a larger
+  company. Some carry the buyer's name, like the acquired units above: L-3
+  Communications Sonoma EO, CPI Malibu Division, CACI Geomatics and
+  BlackHorse, a Parsons LLC (about $86M). They are in the headline because the
+  acquired unit still does the work. A reader who wants only independent firms
+  can subtract the whole group.
   The parent field comes from the prime's report and was not checked
   elsewhere. Some owned firms are owned by their own holding company (Two Six
-  Labs Holdings) or by a firm with the old name (Abt Associates).
+  Labs Holdings), or the parent is the firm's own old name (Abt Associates,
+  SAFI Biotherapeutics).
 - **The rename rule misses renames that share no word.** These stay out of the
   headline. The largest possible case is Millennium Engineering and
   Integration to Axient ($179.7M), which looks like a rebrand but was not
   verified. The rule can also link a buyer that shares one word with the firm
-  it bought. The 181 firms left out ($21.88B) are almost all buyers: Raytheon
+  it bought, or two firms with the same initials. Some small links may be
+  chance: Lone Star Analysis to Lone Star Aerospace ($1.5M), and initials
+  matches such as Advanced Solutions Inc to ASI Aerospace ($0.3M). The 181 firms left out ($21.88B) are almost all buyers: Raytheon
   for Photon Research Associates ($10.40B), BAE Systems for OASYS Technology
   ($7.52B) and ALPHATECH ($0.05B), General Dynamics Mission Systems for
   Digital System Resources and Progeny Systems ($0.90B), Kratos for RT Logic
@@ -163,7 +174,7 @@ are modified, so a rerun of the check can hold out different rows.
 - **Prime-obligation check.** It removes rows that are larger than the prime
   award's obligation. A row under the prime's obligation can still be wrong.
   The check can also remove a real row: a prime can report a subcontract's full
-  value, including options the government has not yet funded. Of the 201
+  value, including options the government has not yet funded. Of the 206
   headline rows removed, 81 are at most 1.5 times the prime's obligation (net
   −$0.10B). Some of those may be real. A subaward under an indefinite-delivery
   contract can be reported against one task order. The check then compares it
@@ -175,7 +186,7 @@ are modified, so a rerun of the check can hold out different rows.
 - **Net dollars.** Report amendments can be negative. Identifier matches have
   2,369 negative rows (−$0.86B) before the name check. The headline has 1,818
   negative rows (−$0.30B). Totals are net.
-- **GSA.** GSA's $3.06B likely reflects assisted acquisitions that GSA awards
+- **GSA.** GSA's $3.19B likely reflects assisted acquisitions that GSA awards
   for other agencies. This was not checked.
 
 ## Manual check of 30 rows

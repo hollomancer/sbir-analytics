@@ -75,7 +75,7 @@ _GENERIC_NAME_WORDS = frozenset(
     SCIENCES SCIENCE LABS LAB LABORATORIES LABORATORY DESIGN CONSULTING HOLDINGS MISSION APPLIED
     ADVANCED INTEGRATION INTEGRATED DATA SPACE AEROSPACE ELECTRONICS INSTRUMENTS COMMUNICATIONS
     PRODUCTS MANUFACTURING DEVELOPMENT AMERICA AMERICAN US USA NA DS INCORPORATED WORKS POWER
-    IMAGING""".split()
+    IMAGING GLOBAL AIR OCEAN MICRO BIO OPTICS ENERGY HEALTH MEDICAL""".split()
 )
 _LEGAL_SUFFIXES = frozenset({"INC", "LLC", "CORP", "CO", "THE", "LP", "LTD"})
 # Renames of the same firm that share no name word, set by hand from public record.
@@ -148,7 +148,8 @@ def _name_link(registry_name: str, subawardee_name: str) -> bool:
         return {
             w
             for w in _words(name)
-            if w not in _GENERIC_NAME_WORDS and (len(w) >= 3 or any(c.isdigit() for c in w))
+            if w not in _GENERIC_NAME_WORDS
+            and (len(w) >= 3 or (len(w) == 2 and any(c.isdigit() for c in w)))
         }
 
     if distinctive(registry_name) & distinctive(subawardee_name):
@@ -165,8 +166,10 @@ def _name_link(registry_name: str, subawardee_name: str) -> bool:
 def _rename_class(registry_name: object, subawardee_name: object, parent_name: object) -> str:
     """Sort a name-disagreeing identifier match into renamed or not.
 
-    renamed_independent: the names are linked and the subawardee is its own parent.
-    renamed_owned: the names are linked and another company is the parent.
+    renamed_independent: the names are linked and no parent with a different name
+    is reported (the parent field is often empty).
+    renamed_owned: the names are linked and the most often reported parent has a
+    different name. That parent can be an old name of the same firm.
     no_name_link: no link; usually the identifier now belongs to a buyer.
     """
     if not isinstance(registry_name, str) or not isinstance(subawardee_name, str):
