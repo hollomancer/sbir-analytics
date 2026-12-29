@@ -18,7 +18,7 @@ subcontract work.
 |---|---:|---:|---:|
 | Headline: identifier match, names agree or firm renamed | 3,744 | 58,136 | $31.72B–$37.99B |
 | of which: renamed, no other parent reported | 20 | 340 | $0.58B |
-| of which: renamed, another company is the parent | 11 | 305 | $0.41B |
+| of which: renamed, a parent with a different name is reported | 11 | 305 | $0.41B |
 | Identifier match, no name link (not in headline) | 181 | 5,990 | $21.88B |
 | Exact-name match only, no identifier (not in headline) | 245 | 5,176 | $3.64B |
 | Amount equals the subaward number (not in any bucket) | — | 11 | $6.32B |
@@ -118,8 +118,8 @@ are modified, so a rerun of the check can hold out different rows.
   ($429.9M), Globe Rubber Works to Globe Composite Solutions ($179.2M, parent
   ESCO Technologies), Invincea Labs to Two Six Labs ($85.4M), BlackHorse
   Solutions to BlackHorse, a Parsons LLC ($63.0M) and DCI Solutions to Defense
-  Contracting Inc ($54.1M). None of these renames was checked against public
-  record. The "owned" group, $0.41B, is mostly firms now held by a larger
+  Contracting Inc ($54.1M). Apart from the two hand-listed renames, none was
+  checked against public record. The "owned" group, $0.41B, is mostly firms now held by a larger
   company. Some carry the buyer's name, like the acquired units above: L-3
   Communications Sonoma EO, CPI Malibu Division, CACI Geomatics and
   BlackHorse, a Parsons LLC (about $86M). They are in the headline because the
@@ -135,7 +135,10 @@ are modified, so a rerun of the check can hold out different rows.
   verified. The rule can also link a buyer that shares one word with the firm
   it bought, or two firms with the same initials. Some small links may be
   chance: Lone Star Analysis to Lone Star Aerospace ($1.5M), and initials
-  matches such as Advanced Solutions Inc to ASI Aerospace ($0.3M). The 181 firms left out ($21.88B) are almost all buyers: Raytheon
+  matches such as Advanced Solutions Inc to ASI Aerospace ($0.3M). The rule
+  can also link two different firms that share a word that is common but not
+  on the generic list, such as Physical Optics and Physical Sciences. Every
+  link also needs a shared UEI or DUNS, which limits this. The 181 firms left out ($21.88B) are almost all buyers: Raytheon
   for Photon Research Associates ($10.40B), BAE Systems for OASYS Technology
   ($7.52B) and ALPHATECH ($0.05B), General Dynamics Mission Systems for
   Digital System Resources and Progeny Systems ($0.90B), Kratos for RT Logic

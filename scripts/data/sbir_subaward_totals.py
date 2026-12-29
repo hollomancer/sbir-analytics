@@ -149,6 +149,7 @@ def _name_link(registry_name: str, subawardee_name: str) -> bool:
             w
             for w in _words(name)
             if w not in _GENERIC_NAME_WORDS
+            and not w.isdigit()
             and (len(w) >= 3 or (len(w) == 2 and any(c.isdigit() for c in w)))
         }
 
@@ -166,7 +167,7 @@ def _name_link(registry_name: str, subawardee_name: str) -> bool:
 def _rename_class(registry_name: object, subawardee_name: object, parent_name: object) -> str:
     """Sort a name-disagreeing identifier match into renamed or not.
 
-    renamed_independent: the names are linked and no parent with a different name
+    renamed_no_other_parent: the names are linked and no parent with a different name
     is reported (the parent field is often empty).
     renamed_owned: the names are linked and the most often reported parent has a
     different name. That parent can be an old name of the same firm.
@@ -181,7 +182,7 @@ def _rename_class(registry_name: object, subawardee_name: object, parent_name: o
     own_parent = not isinstance(parent_name, str) or normalize_company_name(
         parent_name, profile=profile
     ) == normalize_company_name(subawardee_name, profile=profile)
-    return "renamed_independent" if own_parent else "renamed_owned"
+    return "renamed_no_other_parent" if own_parent else "renamed_owned"
 
 
 def _match(registry: pd.DataFrame, paths: list[Path]) -> pd.DataFrame:
@@ -281,7 +282,7 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
     facts = facts[~facts["exceeds_prime_obligation"]]
     identified = facts[facts["evidence_grade"] == EvidenceGrade.VERIFIED_IDENTIFIER.value]
     in_headline = identified["name_agreement"].isin(
-        ["agree", "renamed_independent", "renamed_owned"]
+        ["agree", "renamed_no_other_parent", "renamed_owned"]
     )
     verified = identified[in_headline]
     name_conflicts = identified[~in_headline]
@@ -342,7 +343,7 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
                 }
                 for cls, group in (
                     (cls, renamed[renamed["name_agreement"] == cls])
-                    for cls in ("renamed_independent", "renamed_owned")
+                    for cls in ("renamed_no_other_parent", "renamed_owned")
                 )
             },
         },
