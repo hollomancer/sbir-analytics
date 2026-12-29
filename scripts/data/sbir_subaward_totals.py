@@ -14,8 +14,9 @@ can belong to the buyer, so an identifier match can credit a large company to a
 small historical SBIR awardee. Each identifier match is therefore also checked by
 name. The headline total counts only identifier matches whose subawardee name
 agrees with the SBIR registry name (``NAME_AGREEMENT_THRESHOLD``, token-set
-similarity on the ``recipient-v1`` profile). Disagreeing matches are reported
-apart.
+similarity on the ``recipient-v1`` profile), plus disagreeing matches that look
+like renames: the names share a distinctive word or initials, or the pair is in
+``_KNOWN_RENAMES``. Other disagreeing matches are reported apart.
 
 Rows whose amount equals the digits of the subaward number are entry errors
 and are held out. Some primes report running totals and others increments, so
@@ -40,6 +41,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -50,7 +52,12 @@ from urllib.parse import quote
 import httpx
 import pandas as pd
 
-from sbir_etl.identity import CompanyNameMetric, CompanyNameProfile, company_name_similarity
+from sbir_etl.identity import (
+    CompanyNameMetric,
+    CompanyNameProfile,
+    company_name_similarity,
+    normalize_company_name,
+)
 from sbir_etl.supply_chain.subaward_network import (
     EvidenceGrade,
     build_sbir_awardee_registry,
@@ -60,6 +67,21 @@ from sbir_etl.supply_chain.subaward_network import (
 EPISTEMIC_TIER = "exploratory"
 NAME_AGREEMENT_THRESHOLD = 0.8
 USASPENDING_AWARD_URL = "https://api.usaspending.gov/api/v2/awards/{}/"
+# Words too common to show that two company names are the same firm.
+_GENERIC_NAME_WORDS = frozenset(
+    """INC LLC LP L P CO CORP CORPORATION COMPANY LTD LIMITED PLC THE A AN OF AND SYSTEMS SYSTEM
+    TECHNOLOGY TECHNOLOGIES TECH SOLUTIONS SOLUTION GROUP ASSOC ASSOCIATES RESEARCH ENGINEERING
+    DEFENSE SERVICES SERVICE INTERNATIONAL INDUSTRIES ENTERPRISES ENTERPRISE GOVERNMENT FEDERAL
+    SCIENCES SCIENCE LABS LAB LABORATORIES LABORATORY DESIGN CONSULTING HOLDINGS MISSION APPLIED
+    ADVANCED INTEGRATION INTEGRATED DATA SPACE AEROSPACE ELECTRONICS INSTRUMENTS COMMUNICATIONS
+    PRODUCTS MANUFACTURING DEVELOPMENT AMERICA AMERICAN US USA NA DS INCORPORATED WORKS POWER
+    IMAGING GLOBAL AIR OCEAN MICRO BIO OPTICS ENERGY HEALTH MEDICAL""".split()
+)
+_LEGAL_SUFFIXES = frozenset({"INC", "LLC", "CORP", "CO", "THE", "LP", "LTD"})
+# Renames of the same firm that share no name word, set by hand from public record.
+_KNOWN_RENAMES = frozenset(
+    {("INVINCEA LABS, LLC", "TWO SIX LABS, LLC"), ("CREE RESEARCH, INC.", "WOLFSPEED INC")}
+)
 
 _SUBAWARD_COLUMNS = [
     "prime_award_unique_key",
@@ -74,6 +96,7 @@ _SUBAWARD_COLUMNS = [
     "subawardee_uei",
     "subawardee_duns",
     "subawardee_name",
+    "subawardee_parent_name",
     "subaward_sam_report_last_modified_date",
 ]
 
@@ -114,8 +137,57 @@ def _read_zip(path: Path) -> list[tuple[str, pd.DataFrame]]:
     return frames
 
 
+def _words(name: str) -> list[str]:
+    return re.sub(r"[^A-Z0-9 ]", " ", name.upper()).split()
+
+
+def _name_link(registry_name: str, subawardee_name: str) -> bool:
+    """True when the names share a distinctive word or one is the other's initials."""
+
+    def distinctive(name: str) -> set[str]:
+        return {
+            w
+            for w in _words(name)
+            if w not in _GENERIC_NAME_WORDS
+            and not w.isdigit()
+            and (len(w) >= 3 or (len(w) == 2 and any(c.isdigit() for c in w)))
+        }
+
+    if distinctive(registry_name) & distinctive(subawardee_name):
+        return True
+    for left, right in ((registry_name, subawardee_name), (subawardee_name, registry_name)):
+        right_words = set(_words(right))
+        for drop in (_LEGAL_SUFFIXES, frozenset()):
+            initials = "".join(w[0] for w in _words(left) if w not in drop)
+            if len(initials) >= 3 and initials in right_words:
+                return True
+    return False
+
+
+def _rename_class(registry_name: object, subawardee_name: object, parent_name: object) -> str:
+    """Sort a name-disagreeing identifier match into renamed or not.
+
+    renamed_no_other_parent: the names are linked and no parent with a different name
+    is reported (the parent field is often empty).
+    renamed_owned: the names are linked and the most often reported parent has a
+    different name. That parent can be an old name of the same firm.
+    no_name_link: no link; usually the identifier now belongs to a buyer.
+    """
+    if not isinstance(registry_name, str) or not isinstance(subawardee_name, str):
+        return "no_name_link"
+    known = (registry_name.upper(), subawardee_name.upper()) in _KNOWN_RENAMES
+    if not known and not _name_link(registry_name, subawardee_name):
+        return "no_name_link"
+    profile = CompanyNameProfile.RECIPIENT_V1
+    own_parent = not isinstance(parent_name, str) or normalize_company_name(
+        parent_name, profile=profile
+    ) == normalize_company_name(subawardee_name, profile=profile)
+    return "renamed_no_other_parent" if own_parent else "renamed_owned"
+
+
 def _match(registry: pd.DataFrame, paths: list[Path]) -> pd.DataFrame:
     matched: list[pd.DataFrame] = []
+    parents: list[pd.DataFrame] = []
     for path in paths:
         digest = _sha256(path)
         for instrument, rows in _read_zip(path):
@@ -124,6 +196,7 @@ def _match(registry: pd.DataFrame, paths: list[Path]) -> pd.DataFrame:
                 .drop_duplicates("prime_award_unique_key")
                 .set_index("prime_award_unique_key")["prime_award_awarding_agency_name"]
             )
+            parents.append(rows[["subawardee_uei", "subawardee_parent_name"]].dropna())
             rows = rows.assign(source_input_path=path.name, source_input_sha256=digest)
             facts = build_subaward_facts(registry, rows)
             facts["instrument"] = instrument
@@ -140,6 +213,23 @@ def _match(registry: pd.DataFrame, paths: list[Path]) -> pd.DataFrame:
         _name_agreement(registry_name, subawardee_name)
         for registry_name, subawardee_name in zip(
             facts["sbir_awardee_name"], facts["subawardee_name"], strict=True
+        )
+    ]
+    # The parent company most often reported for each subawardee UEI.
+    parent = (
+        pd.concat(parents, ignore_index=True)
+        .groupby("subawardee_uei")["subawardee_parent_name"]
+        .agg(lambda names: names.value_counts().index[0])
+    )
+    facts["subawardee_parent_name"] = facts["subawardee_uei"].map(parent)
+    disagree = facts["name_agreement"] == "disagree"
+    facts.loc[disagree, "name_agreement"] = [
+        _rename_class(registry_name, subawardee_name, parent_name)
+        for registry_name, subawardee_name, parent_name in zip(
+            facts.loc[disagree, "sbir_awardee_name"],
+            facts.loc[disagree, "subawardee_name"],
+            facts.loc[disagree, "subawardee_parent_name"],
+            strict=True,
         )
     ]
     # Some primes type the subaward number into the amount field. Such a row
@@ -191,8 +281,12 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
     no_obligation = int((~(facts["prime_total_obligation"] > 0)).sum())
     facts = facts[~facts["exceeds_prime_obligation"]]
     identified = facts[facts["evidence_grade"] == EvidenceGrade.VERIFIED_IDENTIFIER.value]
-    verified = identified[identified["name_agreement"] == "agree"]
-    name_conflicts = identified[identified["name_agreement"] != "agree"]
+    in_headline = identified["name_agreement"].isin(
+        ["agree", "renamed_no_other_parent", "renamed_owned"]
+    )
+    verified = identified[in_headline]
+    name_conflicts = identified[~in_headline]
+    renamed = verified[verified["name_agreement"] != "agree"]
     candidates = facts[facts["evidence_grade"] == EvidenceGrade.CANDIDATE_NAME.value]
     by_firm = verified.groupby("sbir_organization_id")["subaward_amount"].sum()
 
@@ -229,6 +323,29 @@ def summarize(registry: pd.DataFrame, facts: pd.DataFrame) -> dict[str, object]:
                 2,
             ),
             "concentration": _concentration(by_firm),
+        },
+        "renamed_firms_in_totals": {
+            "rule": "names share a distinctive word or initials, or a hand-listed rename",
+            **{
+                cls: {
+                    "firms": int(group["sbir_organization_id"].nunique()),
+                    "facts": int(len(group)),
+                    "net_amount": round(float(group["subaward_amount"].sum()), 2),
+                    "top": json.loads(
+                        group.groupby(["sbir_awardee_name", "subawardee_name"], dropna=False)[
+                            "subaward_amount"
+                        ]
+                        .sum()
+                        .nlargest(10)
+                        .reset_index()
+                        .to_json(orient="records")
+                    ),
+                }
+                for cls, group in (
+                    (cls, renamed[renamed["name_agreement"] == cls])
+                    for cls in ("renamed_no_other_parent", "renamed_owned")
+                )
+            },
         },
         "identifier_matches_with_name_conflict_not_in_totals": {
             "firms": int(name_conflicts["sbir_organization_id"].nunique()),
