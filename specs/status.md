@@ -133,6 +133,8 @@ bypassing lifecycle review; the status and rationale still require human judgmen
   written.
 - **`ot-consortium-subaward-attribution` — Gated backlog.** Valid A2 research
   question, but the T0 coverage probe must run before implementation.
+- **`patent-technology-similarity` — Gated backlog.** C2 exploratory design.
+  Start when family metadata and two independent technical reviewers are available.
 - **`patent-cost-spillover` — Gated backlog.** M2 analytical layer remains
   missing. Implement only when patent cost/spillover becomes the selected
   sprint.
