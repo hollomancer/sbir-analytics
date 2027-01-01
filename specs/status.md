@@ -172,6 +172,8 @@ bypassing lifecycle review; the status and rationale still require human judgmen
 - **`phase3-undercount-extension` — Gated backlog.** Valid B3 follow-up, but it
   depends on reusable resolution/self-label components and must keep contract
   undercount separate from provisional non-contract vehicle counts.
+- **`project-patent-attribution` — Gated backlog.** C2 exploratory design.
+  Start when a pinned project crosswalk and reviewable disclosure text are available.
 - **`procurement-transition-p1-remediation` — Active.** Retiered `evidence` →
   `pipelines` (2026-08-15). Award identity and path
   attribution landed. Cold-start bounds, source-normalization provenance, and
