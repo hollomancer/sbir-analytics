@@ -34,6 +34,8 @@ bypassing lifecycle review; the status and rationale still require human judgmen
   versus R01-equivalent transaction-cost study. Target tier is `exploratory`;
   the study contract is `reproducible` and not approved evidence. NSF/DOE/NASA/DoD
   series, Dagster, and evidence promotion are out of scope.
+- **`award-patent-attribution` — Gated backlog.** C2 exploratory design.
+  Start when complete disclosure identifiers and a pinned award history can be audited together.
 - **`award-export-source-pipeline` — Maintenance.** Pipelines contract for the exact
   42-column SBIR.gov raw reader, pin-before-use verification, new-capture
   vintage layout, and migration of the SBA annual-report study only. All seven
